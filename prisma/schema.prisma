@@ -1,0 +1,716 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+}
+
+enum RestaurantStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum TableShape {
+  RECTANGLE
+  CIRCLE
+  OVAL
+  CUSTOM
+}
+
+enum TableStatus {
+  FREE
+  OCCUPIED
+  HELD
+  UNAVAILABLE
+  SELECTED
+}
+
+enum BookingStatus {
+  HOLD
+  PENDING_PAYMENT
+  CONFIRMED
+  SEATED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  EXPIRED
+}
+
+enum HoldStatus {
+  ACTIVE
+  CONSUMED
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentProviderCode {
+  PAYME
+  CLICK
+  UZCARD
+  HUMO
+}
+
+enum NotificationChannel {
+  SMS
+  EMAIL
+  PUSH
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum QueueStatus {
+  WAITING
+  OFFERED
+  ACCEPTED
+  EXPIRED
+  CANCELLED
+}
+
+enum IntegrationProvider {
+  IIKO
+  R_KEEPER
+  POSTER
+  JOWI
+  CRM
+}
+
+model Tenant {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String       @unique
+  status      TenantStatus @default(ACTIVE)
+  plan        String       @default("starter")
+  settings    Json         @default("{}")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  users       User[]
+  roles       Role[]
+  restaurants Restaurant[]
+  customers   Customer[]
+  bookings    Booking[]
+  auditLogs   AuditLog[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  tenantId     String?    @db.Uuid
+  email        String
+  phone        String?
+  passwordHash String?
+  firstName    String
+  lastName     String?
+  status       UserStatus @default(INVITED)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  tenant       Tenant?    @relation(fields: [tenantId], references: [id])
+  roles        UserRole[]
+  sessions     RefreshSession[]
+  auditLogs    AuditLog[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId, status])
+  @@map("users")
+}
+
+model RefreshSession {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid
+  tokenHash       String
+  familyId        String   @db.Uuid
+  replacedById    String?  @db.Uuid
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdAt       DateTime @default(now())
+
+  user            User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, familyId])
+  @@map("refresh_sessions")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String?  @db.Uuid
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  tenant      Tenant?  @relation(fields: [tenantId], references: [id])
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@unique([tenantId, name])
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  description String?
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId String @db.Uuid
+  roleId String @db.Uuid
+
+  user   User   @relation(fields: [userId], references: [id])
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+
+  role         Role       @relation(fields: [roleId], references: [id])
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model Restaurant {
+  id             String           @id @default(uuid()) @db.Uuid
+  tenantId       String           @db.Uuid
+  name           String
+  slug           String
+  status         RestaurantStatus @default(DRAFT)
+  description    String?
+  phone          String?
+  address        String?
+  district       String?
+  city           String           @default("Tashkent")
+  country        String           @default("UZ")
+  latitude       Decimal?         @db.Decimal(10, 7)
+  longitude      Decimal?         @db.Decimal(10, 7)
+  averageCheck   Int?
+  depositEnabled Boolean          @default(false)
+  depositAmount  Int?
+  settings       Json             @default("{}")
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  tenant         Tenant           @relation(fields: [tenantId], references: [id])
+  floors         Floor[]
+  halls          Hall[]
+  zones          Zone[]
+  tables         RestaurantTable[]
+  workingHours   WorkingHour[]
+  cuisines       RestaurantCuisine[]
+  bookings       Booking[]
+  queueEntries   QueueEntry[]
+  integrations   IntegrationConnection[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, status])
+  @@index([tenantId, city, district])
+  @@map("restaurants")
+}
+
+model Cuisine {
+  id          String @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String @unique
+  restaurants RestaurantCuisine[]
+
+  @@map("cuisines")
+}
+
+model RestaurantCuisine {
+  restaurantId String @db.Uuid
+  cuisineId    String @db.Uuid
+
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  cuisine      Cuisine    @relation(fields: [cuisineId], references: [id])
+
+  @@id([restaurantId, cuisineId])
+  @@map("restaurant_cuisines")
+}
+
+model Floor {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  restaurantId String   @db.Uuid
+  name         String
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  halls        Hall[]
+
+  @@index([tenantId, restaurantId])
+  @@map("floors")
+}
+
+model Hall {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  restaurantId String   @db.Uuid
+  floorId      String   @db.Uuid
+  name         String
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  floor        Floor      @relation(fields: [floorId], references: [id])
+  zones        Zone[]
+
+  @@index([tenantId, restaurantId, floorId])
+  @@map("halls")
+}
+
+model Zone {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  restaurantId String   @db.Uuid
+  hallId       String   @db.Uuid
+  name         String
+  isVip        Boolean  @default(false)
+  isTerrace    Boolean  @default(false)
+  color        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  restaurant   Restaurant      @relation(fields: [restaurantId], references: [id])
+  hall         Hall            @relation(fields: [hallId], references: [id])
+  tables       RestaurantTable[]
+
+  @@index([tenantId, restaurantId, hallId])
+  @@map("zones")
+}
+
+model RestaurantTable {
+  id           String      @id @default(uuid()) @db.Uuid
+  tenantId     String      @db.Uuid
+  restaurantId String      @db.Uuid
+  zoneId       String      @db.Uuid
+  label        String
+  shape        TableShape  @default(RECTANGLE)
+  status       TableStatus @default(FREE)
+  capacityMin  Int         @default(1)
+  capacityMax  Int
+  x            Decimal     @db.Decimal(10, 2)
+  y            Decimal     @db.Decimal(10, 2)
+  width        Decimal     @db.Decimal(10, 2)
+  height       Decimal     @db.Decimal(10, 2)
+  rotation     Decimal     @default(0) @db.Decimal(6, 2)
+  metadata     Json        @default("{}")
+  version      Int         @default(1)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  zone         Zone        @relation(fields: [zoneId], references: [id])
+  primaryJoins TableJoin[] @relation("primary_table")
+  joinedIn     TableJoin[] @relation("joined_table")
+  bookingLinks BookingTable[]
+  maintenance  TableMaintenance[]
+
+  @@unique([tenantId, restaurantId, label])
+  @@index([tenantId, restaurantId, status])
+  @@index([tenantId, zoneId])
+  @@map("restaurant_tables")
+}
+
+model TableJoin {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  primaryTableId String   @db.Uuid
+  joinedTableId  String   @db.Uuid
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  primaryTable   RestaurantTable @relation("primary_table", fields: [primaryTableId], references: [id])
+  joinedTable    RestaurantTable @relation("joined_table", fields: [joinedTableId], references: [id])
+
+  @@unique([tenantId, primaryTableId, joinedTableId])
+  @@index([tenantId, active])
+  @@map("table_joins")
+}
+
+model TableMaintenance {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  tableId   String   @db.Uuid
+  reason    String
+  startsAt  DateTime
+  endsAt    DateTime?
+  createdAt DateTime @default(now())
+
+  table     RestaurantTable @relation(fields: [tableId], references: [id])
+
+  @@index([tenantId, tableId, startsAt, endsAt])
+  @@map("table_maintenance")
+}
+
+model WorkingHour {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  restaurantId String   @db.Uuid
+  weekday      Int
+  opensAt      String
+  closesAt     String
+  isClosed     Boolean  @default(false)
+
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@unique([tenantId, restaurantId, weekday])
+  @@map("working_hours")
+}
+
+model Customer {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  firstName   String
+  lastName    String?
+  phone       String
+  email       String?
+  preferences Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  bookings    Booking[]
+  visits      CustomerVisit[]
+  loyalty     LoyaltyAccount?
+  queue       QueueEntry[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId, email])
+  @@map("customers")
+}
+
+model BookingHold {
+  id             String     @id @default(uuid()) @db.Uuid
+  tenantId       String     @db.Uuid
+  restaurantId   String     @db.Uuid
+  customerId     String?    @db.Uuid
+  status         HoldStatus @default(ACTIVE)
+  partySize      Int
+  startsAt       DateTime
+  endsAt         DateTime
+  expiresAt      DateTime
+  idempotencyKey String
+  version        Int        @default(1)
+  createdAt      DateTime   @default(now())
+  consumedAt     DateTime?
+
+  booking        Booking?
+  tables         BookingTable[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, restaurantId, status, startsAt, endsAt])
+  @@index([tenantId, expiresAt])
+  @@map("booking_holds")
+}
+
+model Booking {
+  id              String        @id @default(uuid()) @db.Uuid
+  tenantId        String        @db.Uuid
+  restaurantId    String        @db.Uuid
+  customerId      String        @db.Uuid
+  holdId          String?       @unique @db.Uuid
+  status          BookingStatus @default(CONFIRMED)
+  bookingNumber   String
+  qrToken         String        @unique
+  partySize       Int
+  startsAt        DateTime
+  endsAt          DateTime
+  comment         String?
+  specialRequests String?
+  source          String        @default("web")
+  cancelToken     String        @unique
+  version         Int           @default(1)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  cancelledAt     DateTime?
+
+  tenant          Tenant        @relation(fields: [tenantId], references: [id])
+  restaurant      Restaurant    @relation(fields: [restaurantId], references: [id])
+  customer        Customer      @relation(fields: [customerId], references: [id])
+  hold            BookingHold?  @relation(fields: [holdId], references: [id])
+  tables          BookingTable[]
+  payments        Payment[]
+  notifications   Notification[]
+  loyaltyTx       LoyaltyTransaction[]
+
+  @@unique([tenantId, bookingNumber])
+  @@index([tenantId, restaurantId, status, startsAt])
+  @@index([tenantId, customerId, startsAt])
+  @@map("bookings")
+}
+
+model BookingTable {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  bookingId String?  @db.Uuid
+  holdId    String?  @db.Uuid
+  tableId   String   @db.Uuid
+  startsAt  DateTime
+  endsAt    DateTime
+
+  booking   Booking?        @relation(fields: [bookingId], references: [id])
+  hold      BookingHold?    @relation(fields: [holdId], references: [id])
+  table     RestaurantTable @relation(fields: [tableId], references: [id])
+
+  @@index([tenantId, tableId, startsAt, endsAt])
+  @@index([tenantId, bookingId])
+  @@index([tenantId, holdId])
+  @@map("booking_tables")
+}
+
+model PaymentProvider {
+  id        String              @id @default(uuid()) @db.Uuid
+  code      PaymentProviderCode @unique
+  name      String
+  active    Boolean             @default(true)
+  payments  Payment[]
+
+  @@map("payment_providers")
+}
+
+model Payment {
+  id              String        @id @default(uuid()) @db.Uuid
+  tenantId        String        @db.Uuid
+  bookingId       String        @db.Uuid
+  providerId      String        @db.Uuid
+  status          PaymentStatus @default(PENDING)
+  amount          Int
+  currency        String        @default("UZS")
+  externalId      String?
+  idempotencyKey  String
+  rawResponse     Json?
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  booking         Booking       @relation(fields: [bookingId], references: [id])
+  provider        PaymentProvider @relation(fields: [providerId], references: [id])
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, bookingId, status])
+  @@index([tenantId, externalId])
+  @@map("payments")
+}
+
+model Notification {
+  id          String              @id @default(uuid()) @db.Uuid
+  tenantId    String              @db.Uuid
+  bookingId   String?             @db.Uuid
+  channel     NotificationChannel
+  status      NotificationStatus  @default(PENDING)
+  recipient   String
+  templateKey String
+  payload     Json                @default("{}")
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  error       String?
+  createdAt   DateTime            @default(now())
+
+  booking     Booking?            @relation(fields: [bookingId], references: [id])
+
+  @@index([tenantId, status, scheduledAt])
+  @@index([tenantId, bookingId])
+  @@map("notifications")
+}
+
+model QueueEntry {
+  id           String      @id @default(uuid()) @db.Uuid
+  tenantId     String      @db.Uuid
+  restaurantId String      @db.Uuid
+  customerId   String      @db.Uuid
+  status       QueueStatus @default(WAITING)
+  partySize    Int
+  desiredFrom  DateTime
+  desiredTo    DateTime
+  offerExpiresAt DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  customer     Customer    @relation(fields: [customerId], references: [id])
+
+  @@index([tenantId, restaurantId, status, desiredFrom])
+  @@map("queue_entries")
+}
+
+model LoyaltyAccount {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  customerId  String   @unique @db.Uuid
+  points      Int      @default(0)
+  cashback    Int      @default(0)
+  vipLevel    String   @default("standard")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  customer    Customer @relation(fields: [customerId], references: [id])
+  transactions LoyaltyTransaction[]
+
+  @@index([tenantId, vipLevel])
+  @@map("loyalty_accounts")
+}
+
+model LoyaltyTransaction {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  accountId String   @db.Uuid
+  bookingId String?  @db.Uuid
+  amount    Int
+  reason    String
+  createdAt DateTime @default(now())
+
+  account   LoyaltyAccount @relation(fields: [accountId], references: [id])
+  booking   Booking?       @relation(fields: [bookingId], references: [id])
+
+  @@index([tenantId, accountId, createdAt])
+  @@map("loyalty_transactions")
+}
+
+model PromoCode {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  code        String
+  description String?
+  discountType String
+  discountValue Int
+  startsAt    DateTime
+  endsAt      DateTime
+  maxUses     Int?
+  createdAt   DateTime @default(now())
+
+  redemptions PromoRedemption[]
+
+  @@unique([tenantId, code])
+  @@map("promo_codes")
+}
+
+model PromoRedemption {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  promoCodeId String   @db.Uuid
+  customerId  String   @db.Uuid
+  bookingId   String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  promoCode   PromoCode @relation(fields: [promoCodeId], references: [id])
+
+  @@index([tenantId, promoCodeId])
+  @@map("promo_redemptions")
+}
+
+model CustomerVisit {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  customerId   String   @db.Uuid
+  restaurantId String   @db.Uuid
+  bookingId    String?  @db.Uuid
+  averageCheck Int?
+  visitedAt    DateTime
+  metadata     Json     @default("{}")
+
+  customer     Customer @relation(fields: [customerId], references: [id])
+
+  @@index([tenantId, customerId, visitedAt])
+  @@index([tenantId, restaurantId, visitedAt])
+  @@map("customer_visits")
+}
+
+model IntegrationConnection {
+  id           String              @id @default(uuid()) @db.Uuid
+  tenantId     String              @db.Uuid
+  restaurantId String              @db.Uuid
+  provider     IntegrationProvider
+  externalId   String?
+  credentials  Json
+  settings     Json                @default("{}")
+  active       Boolean             @default(true)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  restaurant   Restaurant          @relation(fields: [restaurantId], references: [id])
+  syncLogs     IntegrationSyncLog[]
+
+  @@unique([tenantId, restaurantId, provider])
+  @@map("integration_connections")
+}
+
+model IntegrationSyncLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @db.Uuid
+  connectionId  String   @db.Uuid
+  status        String
+  direction     String
+  payload       Json?
+  error         String?
+  createdAt     DateTime @default(now())
+
+  connection    IntegrationConnection @relation(fields: [connectionId], references: [id])
+
+  @@index([tenantId, connectionId, createdAt])
+  @@map("integration_sync_logs")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String?  @db.Uuid
+  actorId      String?  @db.Uuid
+  action       String
+  resourceType String
+  resourceId   String?
+  ip           String?
+  userAgent    String?
+  before       Json?
+  after        Json?
+  requestId    String?
+  createdAt    DateTime @default(now())
+
+  tenant       Tenant?  @relation(fields: [tenantId], references: [id])
+  actor        User?    @relation(fields: [actorId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}
+

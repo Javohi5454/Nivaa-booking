@@ -1,0 +1,492 @@
+openapi: 3.1.0
+info:
+  title: Nivaa Booking SaaS API
+  version: 0.1.0
+  description: Enterprise multi-tenant restaurant booking platform API.
+  license:
+    name: Proprietary
+    url: https://nivaa.uz/legal/api-license
+servers:
+  - url: https://api.nivaa.uz/v1
+  - url: http://localhost:3001/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+    description: Authentication, refresh rotation, and session lifecycle.
+  - name: Tenants
+    description: Tenant onboarding, plans, and platform administration.
+  - name: Restaurants
+    description: Public restaurant discovery and restaurant profile data.
+  - name: Tables
+    description: Floor plans, halls, zones, tables, and real-time layout state.
+  - name: Bookings
+    description: Availability, holds, confirmations, changes, and cancellations.
+  - name: Queue
+    description: Waitlist entries and automatic table offers.
+  - name: Payments
+    description: Deposits, payment providers, refunds, and signed webhooks.
+  - name: Notifications
+    description: SMS, email, push notifications, and reminders.
+  - name: Analytics
+    description: Restaurant dashboard metrics and operational reports.
+  - name: AI
+    description: Recommendations, occupancy prediction, and assistant features.
+paths:
+  /auth/login:
+    post:
+      operationId: login
+      tags: [Auth]
+      summary: Login and create access/refresh tokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Auth tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/refresh:
+    post:
+      operationId: refreshToken
+      tags: [Auth]
+      summary: Rotate refresh token
+      responses:
+        '200':
+          description: New tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /restaurants:
+    get:
+      operationId: searchRestaurants
+      tags: [Restaurants]
+      summary: Search public restaurants
+      security: []
+      parameters:
+        - in: query
+          name: city
+          schema: { type: string }
+        - in: query
+          name: district
+          schema: { type: string }
+        - in: query
+          name: cuisine
+          schema: { type: string }
+        - in: query
+          name: partySize
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Restaurant list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Restaurant'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /restaurants/{restaurantId}/availability:
+    get:
+      operationId: checkAvailability
+      tags: [Bookings]
+      summary: Check table availability
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RestaurantId'
+        - in: query
+          name: date
+          required: true
+          schema: { type: string, format: date }
+        - in: query
+          name: time
+          required: true
+          schema: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        - in: query
+          name: partySize
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Availability result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailabilityResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /bookings/holds:
+    post:
+      operationId: createBookingHold
+      tags: [Bookings]
+      summary: Create a 5-minute race-safe booking hold
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHoldRequest'
+      responses:
+        '201':
+          description: Hold created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingHold'
+        '409':
+          description: Slot unavailable
+  /bookings/confirm:
+    post:
+      operationId: confirmBooking
+      tags: [Bookings]
+      summary: Confirm held booking
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmBookingRequest'
+      responses:
+        '201':
+          description: Booking confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /bookings/{bookingId}/cancel:
+    post:
+      operationId: cancelBooking
+      tags: [Bookings]
+      summary: Cancel booking
+      parameters:
+        - in: path
+          name: bookingId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Cancelled
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/floors/{floorId}/layout:
+    get:
+      operationId: getFloorLayout
+      tags: [Tables]
+      summary: Get live floor layout
+      parameters:
+        - in: path
+          name: floorId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Layout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FloorLayout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateFloorLayout
+      tags: [Tables]
+      summary: Update floor layout
+      parameters:
+        - in: path
+          name: floorId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFloorLayoutRequest'
+      responses:
+        '200':
+          description: Updated layout
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /queue:
+    post:
+      operationId: createQueueEntry
+      tags: [Queue]
+      summary: Join waitlist when no table is available
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateQueueEntryRequest'
+      responses:
+        '201':
+          description: Queue entry created
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /payments/webhooks/{provider}:
+    post:
+      operationId: handlePaymentWebhook
+      tags: [Payments]
+      summary: Signed payment provider webhook
+      security: []
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            enum: [payme, click, uzcard, humo]
+      responses:
+        '204':
+          description: Accepted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /analytics/dashboard:
+    get:
+      operationId: getDashboardMetrics
+      tags: [Analytics]
+      summary: Restaurant dashboard metrics
+      responses:
+        '200':
+          description: Dashboard metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardMetrics'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /ai/recommendations:
+    post:
+      operationId: getRecommendations
+      tags: [AI]
+      summary: Get AI restaurant recommendations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecommendationRequest'
+      responses:
+        '200':
+          description: Recommendations
+        '400':
+          $ref: '#/components/responses/BadRequest'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    RestaurantId:
+      in: path
+      name: restaurantId
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 128 }
+  responses:
+    BadRequest:
+      description: Invalid request payload or query parameters.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing, invalid, or expired credentials.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Request conflicts with current resource state.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message, requestId]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        requestId: { type: string }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+    AuthResponse:
+      type: object
+      required: [accessToken, refreshToken, expiresIn]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        expiresIn: { type: integer }
+    Restaurant:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        district: { type: string }
+        city: { type: string }
+        averageCheck: { type: integer }
+    AvailabilityResponse:
+      type: object
+      required: [available, alternatives]
+      properties:
+        available: { type: boolean }
+        tableIds:
+          type: array
+          items: { type: string, format: uuid }
+        alternatives:
+          type: array
+          items:
+            type: object
+            properties:
+              startsAt: { type: string, format: date-time }
+              tableIds:
+                type: array
+                items: { type: string, format: uuid }
+    CreateHoldRequest:
+      type: object
+      required: [restaurantId, firstName, phone, startsAt, partySize]
+      properties:
+        restaurantId: { type: string, format: uuid }
+        firstName: { type: string }
+        lastName: { type: string }
+        phone: { type: string, pattern: '^\\+998\\d{9}$' }
+        email: { type: string, format: email }
+        startsAt: { type: string, format: date-time }
+        partySize: { type: integer, minimum: 1 }
+        comment: { type: string }
+        specialRequests: { type: string }
+    BookingHold:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [ACTIVE, CONSUMED, EXPIRED, CANCELLED] }
+        expiresAt: { type: string, format: date-time }
+        depositRequired: { type: boolean }
+    ConfirmBookingRequest:
+      type: object
+      required: [holdId]
+      properties:
+        holdId: { type: string, format: uuid }
+        paymentId: { type: string, format: uuid }
+    Booking:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        bookingNumber: { type: string }
+        qrToken: { type: string }
+        status: { type: string }
+        startsAt: { type: string, format: date-time }
+        cancelUrl: { type: string, format: uri }
+        calendarUrl: { type: string, format: uri }
+    FloorLayout:
+      type: object
+      properties:
+        floorId: { type: string, format: uuid }
+        version: { type: integer }
+        halls:
+          type: array
+          items: { type: object }
+        tables:
+          type: array
+          items: { $ref: '#/components/schemas/Table' }
+    Table:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        shape: { type: string, enum: [RECTANGLE, CIRCLE, OVAL, CUSTOM] }
+        status: { type: string, enum: [FREE, OCCUPIED, HELD, UNAVAILABLE, SELECTED] }
+        x: { type: number }
+        y: { type: number }
+        width: { type: number }
+        height: { type: number }
+        rotation: { type: number }
+        capacityMin: { type: integer }
+        capacityMax: { type: integer }
+        version: { type: integer }
+    UpdateFloorLayoutRequest:
+      type: object
+      required: [version, tables]
+      properties:
+        version: { type: integer }
+        tables:
+          type: array
+          items: { $ref: '#/components/schemas/Table' }
+    CreateQueueEntryRequest:
+      type: object
+      required: [restaurantId, phone, partySize, desiredFrom, desiredTo]
+      properties:
+        restaurantId: { type: string, format: uuid }
+        phone: { type: string, pattern: '^\\+998\\d{9}$' }
+        partySize: { type: integer, minimum: 1 }
+        desiredFrom: { type: string, format: date-time }
+        desiredTo: { type: string, format: date-time }
+    DashboardMetrics:
+      type: object
+      properties:
+        bookingsToday: { type: integer, example: 127 }
+        cancellationsToday: { type: integer, example: 9 }
+        occupancyRate: { type: number, example: 91 }
+        averageCheck: { type: integer, example: 420000 }
+        heatMap:
+          type: array
+          items:
+            type: object
+            properties:
+              tableId: { type: string, format: uuid }
+              bookingCount: { type: integer }
+    RecommendationRequest:
+      type: object
+      properties:
+        customerId: { type: string, format: uuid }
+        budget: { type: integer }
+        district: { type: string }
+        cuisine: { type: string }
+        naturalLanguageQuery: { type: string }
