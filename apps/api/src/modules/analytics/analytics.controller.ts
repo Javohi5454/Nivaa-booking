@@ -1,6 +1,7 @@
 import { Controller, Get, UseGuards, Query, Request } from "@nestjs/common";
 import { AnalyticsService } from "./analytics.service";
-import { AuthGuard } from "../../shared/auth.guard";
+import { AuthGuard, AuthUser } from "../../shared/auth.guard";
+import type { Request as ExpressRequest } from "express";
 
 @Controller("analytics")
 export class AnalyticsController {
@@ -8,7 +9,7 @@ export class AnalyticsController {
 
   @Get("dashboard")
   @UseGuards(AuthGuard)
-  dashboard(@Request() req: any, @Query() query: { from: string; to: string }) {
+  dashboard(@Request() req: ExpressRequest & { user: AuthUser }, @Query() query: { from: string; to: string }) {
     return this.analytics.dashboard(req.user.tenantId, query.from, query.to);
   }
 }

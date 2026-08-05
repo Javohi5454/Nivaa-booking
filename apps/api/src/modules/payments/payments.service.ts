@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../shared/prisma.service";
 import { randomUUID } from "node:crypto";
 import * as crypto from "node:crypto";
@@ -7,7 +8,7 @@ import * as crypto from "node:crypto";
 export class PaymentsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async handleWebhook(provider: string, body: any, signature: string | undefined, ip: string) {
+  async handleWebhook(provider: string, body: Record<string, unknown>, signature: string | undefined, _ip: string) {
     const secret = process.env[`PAYMENT_${provider}_SECRET`];
     if (!secret) {
       throw new BadRequestException("Provider not configured");
@@ -23,23 +24,23 @@ export class PaymentsService {
       throw new BadRequestException("Invalid signature");
     }
 
-    const tenantId = body.tenantId ?? null;
-    if (!tenantId) {
+    const tId = body.tenantId as string | undefined;
+    if (!tId) {
       throw new BadRequestException("Missing tenantId");
     }
 
-    return this.prisma.withTenant(tenantId, async (tx) => {
+    return this.prisma.withTenant(tId, async (tx) => {
       const payment = await tx.payment.create({
         data: {
-          tenantId,
-          bookingId: body.bookingId ?? "",
-          providerId: body.providerId,
-          amount: body.amount ?? 0,
-          currency: body.currency ?? "UZS",
+          tenantId: tId,
+          bookingId: (body.bookingId as string | undefined) ?? "",
+          providerId: (body.providerId as string | undefined) ?? "",
+          amount: (body.amount as number | undefined) ?? 0,
+          currency: (body.currency as string | undefined) ?? "UZS",
           status: "SUCCEEDED",
-          idempotencyKey: body.transaction ?? randomUUID(),
-          externalId: body.transaction,
-          rawResponse: body
+          idempotencyKey: (body.transaction as string | undefined) ?? randomUUID(),
+          externalId: (body.transaction as string | null | undefined) ?? null,
+          rawResponse: body as Prisma.InputJsonValue
         }
       });
 

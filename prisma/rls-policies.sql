@@ -14,8 +14,8 @@ $$ LANGUAGE sql STABLE;
 -- Example policy template:
 -- ALTER TABLE bookings ENABLE ROW LEVEL SECURITY;
 -- CREATE POLICY tenant_isolation_bookings ON bookings
---   USING (app_is_platform_admin() OR tenant_id = app_current_tenant_id())
---   WITH CHECK (app_is_platform_admin() OR tenant_id = app_current_tenant_id());
+--   USING (app_is_platform_admin() OR "tenantId" = app_current_tenant_id())
+--   WITH CHECK (app_is_platform_admin() OR "tenantId" = app_current_tenant_id());
 
 DO $$
 DECLARE
@@ -49,8 +49,9 @@ DECLARE
 BEGIN
   FOREACH table_name IN ARRAY tables LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', table_name);
+    EXECUTE format('DROP POLICY IF EXISTS tenant_isolation_%I ON %I', table_name, table_name);
     EXECUTE format(
-      'CREATE POLICY tenant_isolation_%I ON %I USING (app_is_platform_admin() OR tenant_id = app_current_tenant_id()) WITH CHECK (app_is_platform_admin() OR tenant_id = app_current_tenant_id())',
+      'CREATE POLICY tenant_isolation_%I ON %I USING (app_is_platform_admin() OR "tenantId" = app_current_tenant_id()) WITH CHECK (app_is_platform_admin() OR "tenantId" = app_current_tenant_id())',
       table_name,
       table_name
     );

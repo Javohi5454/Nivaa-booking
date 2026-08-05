@@ -1,103 +1,147 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { TableShape, TableStatus } from "@prisma/client";
 import { PrismaService } from "../../shared/prisma.service";
+import { TableDto } from "./dto";
 
 @Injectable()
 export class TablesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getLayout(restaurantId: string) {
-    const restaurant = await this.prisma.asPlatform((tx: any) =>
-      tx.restaurant.findUnique({ where: { id: restaurantId } })
-    ) as any;
+    const restaurant = await this.prisma.asPlatform((tx) =>
+      tx.restaurant.findUnique({
+        where: { id: restaurantId },
+        select: { id: true, tenantId: true, layoutVersion: true }
+      })
+    );
     if (!restaurant) {
       throw new NotFoundException("Restaurant not found");
     }
 
-    return this.prisma.withTenant(restaurant.tenantId, async (tx: any) => {
+    return this.prisma.withTenant(restaurant.tenantId, async (tx) => {
       const tables = await tx.restaurantTable.findMany({
         where: { restaurantId },
-        include: { table: true }
+        orderBy: { label: "asc" }
       });
 
       return {
         restaurantId,
-        layoutVersion: "1",
-        tables: tables.map((t: any) => ({
-          id: t.table.id,
-          label: t.table.label,
-          shape: t.table.shape,
-          status: t.table.status,
+        layoutVersion: restaurant.layoutVersion,
+        tables: tables.map((t) => ({
+          id: t.id,
+          label: t.label,
+          shape: t.shape,
+          status: t.status,
           x: Number(t.x),
           y: Number(t.y),
-          width: Number(t.width ?? 80),
-          height: Number(t.height ?? 80),
-          rotation: Number(t.rotation ?? 0),
-          capacityMin: t.table.capacityMin,
-          capacityMax: t.table.capacityMax
+          width: Number(t.width),
+          height: Number(t.height),
+          rotation: Number(t.rotation),
+          capacityMin: t.capacityMin,
+          capacityMax: t.capacityMax,
+          zoneId: t.zoneId
         }))
       };
     });
   }
 
-  async updateLayout(restaurantId: string, dto: { version: number; tables: any[] }) {
-    const restaurant = await this.prisma.asPlatform((tx: any) =>
-      tx.restaurant.findUnique({ where: { id: restaurantId } })
-    ) as any;
+  async updateLayout(restaurantId: string, dto: { version: number; tables: TableDto[] }) {
+    const restaurant = await this.prisma.asPlatform((tx) =>
+      tx.restaurant.findUnique({
+        where: { id: restaurantId },
+        select: { id: true, tenantId: true, layoutVersion: true }
+      })
+    );
     if (!restaurant) {
       throw new NotFoundException("Restaurant not found");
     }
 
-    const current = await this.prisma.withTenant(restaurant.tenantId, async (tx: any) => {
-      const tables = await tx.restaurantTable.findMany({ where: { restaurantId } });
-      return tables.length > 0 ? 2 : 1;
-    }) as number;
+    // Atomic optimistic concurrency: update layoutVersion only if it matches
+    const updated = await this.prisma.asPlatform((tx) =>
+      tx.restaurant.updateMany({
+        where: { id: restaurantId, layoutVersion: dto.version },
+        data: { layoutVersion: { increment: 1 } }
+      })
+    );
 
-    if (dto.version !== current) {
+    if (updated.count === 0) {
       throw new ConflictException("Layout version mismatch, reload and try again");
     }
 
-    return this.prisma.withTenant(restaurant.tenantId, async (tx: any) => {
-      await tx.$transaction(async (innerTx: any) => {
-        await innerTx.restaurantTable.deleteMany({ where: { restaurantId } });
+    return this.prisma.withTenant(restaurant.tenantId, async (tx) => {
+      // Get existing table IDs for this restaurant
+      const existingTables = await tx.restaurantTable.findMany({
+        where: { restaurantId },
+        select: { id: true }
+      });
+      const existingIds = new Set(existingTables.map((t) => t.id));
 
-        for (const table of dto.tables) {
-          const dbTable = await innerTx.table.upsert({
+      // Get the default zone if none specified
+      const zones = await tx.zone.findMany({
+        where: { restaurantId },
+        select: { id: true },
+        orderBy: { name: "asc" },
+        take: 1
+      });
+      const defaultZoneId = zones[0]?.id;
+      if (!defaultZoneId) {
+        throw new NotFoundException("No zone found for this restaurant. Create a zone first.");
+      }
+
+      const incomingIds = new Set(dto.tables.map((t) => t.id));
+      const idsToDelete = [...existingIds].filter((id) => !incomingIds.has(id));
+
+      // Delete tables that are no longer in the layout
+      if (idsToDelete.length > 0) {
+        await tx.restaurantTable.deleteMany({
+          where: { id: { in: idsToDelete }, restaurantId }
+        });
+      }
+
+      // Upsert each table from the DTO
+      for (const table of dto.tables) {
+        const zoneId = table.zoneId ?? defaultZoneId;
+
+        if (existingIds.has(table.id)) {
+          await tx.restaurantTable.update({
             where: { id: table.id },
-            create: {
-              id: table.id,
-              restaurantId,
+            data: {
               label: table.label,
-              shape: table.shape,
-              status: table.status,
+              shape: table.shape as TableShape,
+              status: table.status as TableStatus,
+              x: table.x,
+              y: table.y,
+              width: table.width ?? 80,
+              height: table.height ?? 80,
+              rotation: table.rotation ?? 0,
               capacityMin: table.capacityMin,
               capacityMax: table.capacityMax,
-              version: 0
-            },
-            update: {
+              zoneId
+            }
+          });
+        } else {
+          await tx.restaurantTable.create({
+            data: {
+              id: table.id,
+              tenantId: restaurant.tenantId,
+              restaurantId,
+              zoneId,
               label: table.label,
-              shape: table.shape,
-              status: table.status,
+              shape: table.shape as TableShape,
+              status: table.status as TableStatus,
+              x: table.x,
+              y: table.y,
+              width: table.width ?? 80,
+              height: table.height ?? 80,
+              rotation: table.rotation ?? 0,
               capacityMin: table.capacityMin,
               capacityMax: table.capacityMax
             }
           });
-
-          await innerTx.restaurantTable.create({
-            data: {
-              tenantId: restaurant.tenantId,
-              restaurantId,
-              tableId: dbTable.id,
-              x: table.x,
-              y: table.y,
-              width: table.width,
-              height: table.height,
-              rotation: table.rotation
-            }
-          });
         }
-      });
+      }
 
-      return { success: true, version: current + 1 };
+      return { success: true, version: dto.version + 1 };
     });
   }
 }

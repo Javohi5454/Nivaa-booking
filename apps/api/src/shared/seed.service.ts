@@ -8,7 +8,7 @@ export class SeedService {
 
   async seed() {
     this.logger.log("Seeding demo data...");
-    await this.prisma.asPlatform(async (tx: any) => {
+    await this.prisma.asPlatform(async (tx) => {
       const tenant = await tx.tenant.upsert({
         where: { slug: "demo" },
         update: {},

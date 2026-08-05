@@ -10,23 +10,29 @@ export class AiService {
       throw new ForbiddenException("Tenant required");
     }
 
-    const where: any = { tenantId, status: "ACTIVE" };
-    if (query.district) {
-      where.city = { equals: query.district, mode: "insensitive" };
-    }
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const where: Parameters<typeof tx.restaurant.findMany>[0] extends { where?: infer W } ? W : Record<string, unknown> = {
+        tenantId,
+        status: "ACTIVE"
+      };
+      if (query.district) {
+        where.district = { equals: query.district, mode: "insensitive" };
+      }
+      if (query.cuisine) {
+        where.cuisines = { some: { cuisine: { slug: { equals: query.cuisine, mode: "insensitive" } } } };
+      }
 
-    return this.prisma.withTenant(tenantId, async (tx: any) => {
       const restaurants = await tx.restaurant.findMany({
         where,
         take: 5,
         include: { cuisines: { include: { cuisine: true } } }
       });
 
-      const recommendations = restaurants.map((restaurant: any) => {
-        const cuisines = restaurant.cuisines.map((c: any) => c.cuisine.name);
+      const recommendations = restaurants.map((restaurant) => {
+        const cuisines = restaurant.cuisines.map((c) => c.cuisine.name);
         const matchReasons: string[] = [];
 
-        if (query.cuisine && cuisines.some((c: any) => c.toLowerCase() === query.cuisine!.toLowerCase())) {
+        if (query.cuisine && cuisines.some((c) => c.toLowerCase() === query.cuisine!.toLowerCase())) {
           matchReasons.push("Matches cuisine preference");
         }
         if (query.naturalLanguageQuery) {
@@ -46,7 +52,7 @@ export class AiService {
         };
       });
 
-      return recommendations.sort((a: any, b: any) => b.score - a.score);
+      return recommendations.sort((a, b) => b.score - a.score);
     });
   }
 }

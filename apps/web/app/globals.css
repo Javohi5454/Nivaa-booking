@@ -2,9 +2,74 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer base {
+  :root {
+    /* Warm premium restaurant palette */
+    --background: 40 33% 96%;
+    --foreground: 20 24% 10%;
+    --card: 40 36% 98%;
+    --card-foreground: 20 24% 10%;
+    --popover: 40 36% 98%;
+    --popover-foreground: 20 24% 10%;
+    --primary: 17 58% 42%;
+    --primary-foreground: 40 40% 97%;
+    --secondary: 36 42% 90%;
+    --secondary-foreground: 20 24% 12%;
+    --muted: 38 30% 92%;
+    --muted-foreground: 26 14% 40%;
+    --accent: 40 48% 60%;
+    --accent-foreground: 20 24% 10%;
+    --destructive: 353 55% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 30 20% 84%;
+    --input: 30 20% 82%;
+    --ring: 17 58% 42%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 20 25% 8%;
+    --foreground: 40 30% 94%;
+    --card: 22 22% 12%;
+    --card-foreground: 40 30% 94%;
+    --popover: 22 22% 12%;
+    --popover-foreground: 40 30% 94%;
+    --primary: 18 62% 46%;
+    --primary-foreground: 40 40% 97%;
+    --secondary: 24 20% 20%;
+    --secondary-foreground: 40 30% 94%;
+    --muted: 24 18% 20%;
+    --muted-foreground: 40 15% 64%;
+    --accent: 33 42% 58%;
+    --accent-foreground: 20 24% 10%;
+    --destructive: 353 52% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 24 18% 22%;
+    --input: 24 18% 20%;
+    --ring: 18 62% 46%;
+  }
 }
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground;
+    margin: 0;
+    font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI",
+      "Roboto", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif), Georgia, serif;
+  }
+}
+
+

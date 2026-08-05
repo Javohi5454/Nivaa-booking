@@ -59,6 +59,12 @@ paths:
       operationId: refreshToken
       tags: [Auth]
       summary: Rotate refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
       responses:
         '200':
           description: New tokens
@@ -129,6 +135,26 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+  /restaurants/{restaurantId}/layout:
+    get:
+      operationId: getPublicLayout
+      tags: [Tables]
+      summary: Get public floor layout for a restaurant (guest floor-plan viewer)
+      security: []
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Layout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FloorLayout'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /bookings/holds:
     post:
       operationId: createBookingHold
@@ -177,8 +203,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
-  /bookings/{bookingId}/cancel:
-    post:
+  /bookings/{bookingId}:
+    delete:
       operationId: cancelBooking
       tags: [Bookings]
       summary: Cancel booking
@@ -187,19 +213,27 @@ paths:
           name: bookingId
           required: true
           schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
       responses:
         '200':
           description: Cancelled
         '404':
           $ref: '#/components/responses/NotFound'
-  /admin/floors/{floorId}/layout:
+  /admin/restaurants/{restaurantId}/layout:
     get:
-      operationId: getFloorLayout
+      operationId: getLayout
       tags: [Tables]
-      summary: Get live floor layout
+      summary: Get floor layout for a restaurant
       parameters:
         - in: path
-          name: floorId
+          name: restaurantId
           required: true
           schema: { type: string, format: uuid }
       responses:
@@ -214,12 +248,12 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
     put:
-      operationId: updateFloorLayout
+      operationId: updateLayout
       tags: [Tables]
-      summary: Update floor layout
+      summary: Update floor layout with optimistic concurrency
       parameters:
         - in: path
-          name: floorId
+          name: restaurantId
           required: true
           schema: { type: string, format: uuid }
       requestBody:
@@ -275,6 +309,15 @@ paths:
       operationId: getDashboardMetrics
       tags: [Analytics]
       summary: Restaurant dashboard metrics
+      parameters:
+        - in: query
+          name: from
+          required: true
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          required: true
+          schema: { type: string, format: date }
       responses:
         '200':
           description: Dashboard metrics
@@ -285,16 +328,28 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
   /ai/recommendations:
-    post:
+    get:
       operationId: getRecommendations
       tags: [AI]
       summary: Get AI restaurant recommendations
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RecommendationRequest'
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: customerId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: budget
+          schema: { type: integer }
+        - in: query
+          name: district
+          schema: { type: string }
+        - in: query
+          name: cuisine
+          schema: { type: string }
+        - in: query
+          name: naturalLanguageQuery
+          schema: { type: string }
       responses:
         '200':
           description: Recommendations
@@ -363,6 +418,11 @@ components:
         accessToken: { type: string }
         refreshToken: { type: string }
         expiresIn: { type: integer }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
     Restaurant:
       type: object
       properties:
@@ -391,15 +451,12 @@ components:
                 items: { type: string, format: uuid }
     CreateHoldRequest:
       type: object
-      required: [restaurantId, firstName, phone, startsAt, partySize]
+      required: [restaurantId, partySize, startsAt]
       properties:
         restaurantId: { type: string, format: uuid }
-        firstName: { type: string }
-        lastName: { type: string }
-        phone: { type: string, pattern: '^\\+998\\d{9}$' }
-        email: { type: string, format: email }
-        startsAt: { type: string, format: date-time }
         partySize: { type: integer, minimum: 1 }
+        startsAt: { type: string, format: date-time }
+        customerId: { type: string, format: uuid }
         comment: { type: string }
         specialRequests: { type: string }
     BookingHold:
@@ -428,11 +485,8 @@ components:
     FloorLayout:
       type: object
       properties:
-        floorId: { type: string, format: uuid }
-        version: { type: integer }
-        halls:
-          type: array
-          items: { type: object }
+        restaurantId: { type: string, format: uuid }
+        layoutVersion: { type: integer }
         tables:
           type: array
           items: { $ref: '#/components/schemas/Table' }
@@ -450,7 +504,7 @@ components:
         rotation: { type: number }
         capacityMin: { type: integer }
         capacityMax: { type: integer }
-        version: { type: integer }
+        zoneId: { type: string, format: uuid }
     UpdateFloorLayoutRequest:
       type: object
       required: [version, tables]

@@ -12,9 +12,9 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string) {
-    const user = await this.prisma.asPlatform((tx: any) =>
+    const user = await this.prisma.asPlatform((tx) =>
       tx.user.findFirst({ where: { email, status: "ACTIVE" } })
-    ) as any;
+    );
     if (!user?.passwordHash) throw new UnauthorizedException("Invalid credentials");
     const ok = await verifyPassword(user.passwordHash, password);
     if (!ok) throw new UnauthorizedException("Invalid credentials");
@@ -26,13 +26,13 @@ export class AuthService {
     try {
       payload = await this.jwt.verifyAsync(refreshToken, {
         secret: process.env.JWT_REFRESH_SECRET ?? "dev_refresh_secret"
-      }) as any;
+      });
     } catch {
       throw new UnauthorizedException("Invalid refresh token");
     }
 
     const tokenHash = sha256(refreshToken);
-    const session = await this.prisma.asPlatform((tx: any) =>
+    const session = await this.prisma.asPlatform((tx) =>
       tx.refreshSession.findFirst({
         where: {
           id: payload.sid,
@@ -42,9 +42,9 @@ export class AuthService {
           expiresAt: { gt: new Date() }
         }
       })
-    ) as any;
+    );
     if (!session) {
-      await this.prisma.asPlatform((tx: any) =>
+      await this.prisma.asPlatform((tx) =>
         tx.refreshSession.updateMany({
           where: { familyId: payload.familyId },
           data: { revokedAt: new Date() }
@@ -54,12 +54,12 @@ export class AuthService {
     }
 
     const issued = await this.issueTokens(payload.sub, payload.tenantId, payload.familyId);
-    await this.prisma.asPlatform((tx: any) =>
+    await this.prisma.asPlatform((tx) =>
       tx.refreshSession.update({
         where: { id: session.id },
-        data: { revokedAt: new Date(), replacedById: issued.sessionId as unknown as `$(string)-$(string)-$(string)-$(string)-$(string)` as string }
+        data: { revokedAt: new Date(), replacedById: issued.sessionId }
       })
-    ) as any;
+    );
     return issued.response;
   }
 
@@ -73,13 +73,13 @@ export class AuthService {
     );
     const sessionId = randomUUID();
     const refreshToken = await this.jwt.signAsync(
-      { sub: userId, tenantId, sid: sessionId, familyId } as any,
+      { sub: userId, tenantId, sid: sessionId, familyId },
       {
         secret: process.env.JWT_REFRESH_SECRET ?? "dev_refresh_secret",
         expiresIn: "30d"
       }
     );
-    await this.prisma.asPlatform((tx: any) =>
+    await this.prisma.asPlatform((tx) =>
       tx.refreshSession.create({
         data: {
           id: sessionId,

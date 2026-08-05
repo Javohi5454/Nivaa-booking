@@ -13,7 +13,8 @@ import {
 } from "@nestjs/common";
 import { BookingsService } from "./bookings.service";
 import { CreateHoldDto, ConfirmBookingDto, CancelBookingDto, AvailabilityQueryDto } from "./dto";
-import { AuthGuard } from "../../shared/auth.guard";
+import { AuthGuard, AuthUser } from "../../shared/auth.guard";
+import type { Request as ExpressRequest } from "express";
 
 @Controller("bookings")
 export class BookingsController {
@@ -26,7 +27,7 @@ export class BookingsController {
 
   @Post("holds")
   @UseGuards(AuthGuard)
-  createHold(@Request() req: any, @Body() dto: CreateHoldDto, @Headers("idempotency-key") idempotencyKey: string) {
+  createHold(@Request() req: ExpressRequest & { user: AuthUser }, @Body() dto: CreateHoldDto, @Headers("idempotency-key") idempotencyKey: string) {
     if (!idempotencyKey) {
       throw new BadRequestException("Missing Idempotency-Key header");
     }
@@ -35,13 +36,13 @@ export class BookingsController {
 
   @Post("confirm")
   @UseGuards(AuthGuard)
-  confirm(@Request() req: any, @Body() dto: ConfirmBookingDto) {
+  confirm(@Request() req: ExpressRequest & { user: AuthUser }, @Body() dto: ConfirmBookingDto) {
     return this.bookings.confirm(req.user.sub, req.user.tenantId, dto);
   }
 
   @Delete(":id")
   @UseGuards(AuthGuard)
-  cancel(@Request() req: any, @Param("id") id: string, @Body() dto: CancelBookingDto) {
+  cancel(@Request() req: ExpressRequest & { user: AuthUser }, @Param("id") id: string, @Body() dto: CancelBookingDto) {
     return this.bookings.cancel(req.user.sub, req.user.tenantId, id, dto);
   }
 }

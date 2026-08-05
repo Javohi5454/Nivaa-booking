@@ -11,8 +11,8 @@ export class PaymentsController {
     @Param("provider") provider: string,
     @Body() body: WebhookBodyDto,
     @Headers("x-signature") signature: string | undefined,
-    @Ip() ip: string
+    @Ip() _ip: string
   ) {
-    return this.payments.handleWebhook(provider.toUpperCase(), body, signature, ip);
+    return this.payments.handleWebhook(provider.toUpperCase(), body as unknown as Record<string, unknown>, signature, _ip);
   }
 }

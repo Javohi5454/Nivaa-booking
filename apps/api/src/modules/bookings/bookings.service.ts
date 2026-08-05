@@ -26,14 +26,14 @@ export class BookingsService {
     }
     const endsAt = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000);
 
-    const restaurant = await this.prisma.asPlatform((tx: any) =>
+    const restaurant = await this.prisma.asPlatform((tx) =>
       tx.restaurant.findUnique({ where: { id: restaurantId } })
-    ) as any;
+    );
     if (!restaurant) {
       throw new NotFoundException("Restaurant not found");
     }
 
-    return this.prisma.withTenant(restaurant.tenantId, async (tx: any) => {
+    return this.prisma.withTenant(restaurant.tenantId, async (tx) => {
       const tables = await tx.restaurantTable.findMany({
         where: {
           restaurantId,
@@ -46,7 +46,7 @@ export class BookingsService {
       const busy = await tx.bookingTable.findMany({
         where: {
           tenantId: restaurant.tenantId,
-          tableId: { in: tables.map((table: any) => table.id) },
+          tableId: { in: tables.map((table) => table.id) },
           startsAt: { lt: endsAt },
           endsAt: { gt: startsAt },
           OR: [
@@ -57,8 +57,8 @@ export class BookingsService {
         select: { tableId: true }
       });
 
-      const busyIds = new Set(busy.map((item: any) => item.tableId));
-      const available = tables.find((table: any) => !busyIds.has(table.id));
+      const busyIds = new Set(busy.map((item) => item.tableId));
+      const available = tables.find((table) => !busyIds.has(table.id));
 
       return {
         available: Boolean(available),
@@ -86,6 +86,22 @@ export class BookingsService {
     }
     const endsAt = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000);
 
+    // Idempotency check: return existing hold if this key was already used
+    const existing = await this.prisma.withTenant(tenantId, async (tx) => {
+      return tx.bookingHold.findFirst({
+        where: { idempotencyKey, restaurantId: dto.restaurantId }
+      });
+    });
+    if (existing) {
+      return {
+        id: existing.id,
+        status: existing.status,
+        expiresAt: existing.expiresAt.toISOString(),
+        depositRequired: false,
+        tableId: null
+      };
+    }
+
     const lockKey = `hold:${dto.restaurantId}:${dto.startsAt}`;
     const lock = await this.redis.lock(lockKey, 5000);
     if (!lock) {
@@ -93,12 +109,19 @@ export class BookingsService {
     }
 
     try {
-      return this.prisma.withTenant(tenantId, async (tx: any) => {
-        const existing = await tx.bookingHold.findFirst({
+      return this.prisma.withTenant(tenantId, async (tx) => {
+        // Double-check inside lock to handle race with idempotency
+        const doubleCheck = await tx.bookingHold.findFirst({
           where: { idempotencyKey, restaurantId: dto.restaurantId }
         });
-        if (existing) {
-          throw new ConflictException("Hold already created");
+        if (doubleCheck) {
+          return {
+            id: doubleCheck.id,
+            status: doubleCheck.status,
+            expiresAt: doubleCheck.expiresAt.toISOString(),
+            depositRequired: false,
+            tableId: null
+          };
         }
 
         const restaurant = await tx.restaurant.findUnique({ where: { id: dto.restaurantId } });
@@ -118,7 +141,7 @@ export class BookingsService {
         const busy = await tx.bookingTable.findMany({
           where: {
             tenantId,
-            tableId: { in: tables.map((t: any) => t.id) },
+            tableId: { in: tables.map((t) => t.id) },
             startsAt: { lt: endsAt },
             endsAt: { gt: startsAt },
             OR: [
@@ -129,8 +152,8 @@ export class BookingsService {
           select: { tableId: true }
         });
 
-        const busyIds = new Set(busy.map((item: any) => item.tableId));
-        const available = tables.find((t: any) => !busyIds.has(t.id));
+        const busyIds = new Set(busy.map((item) => item.tableId));
+        const available = tables.find((t) => !busyIds.has(t.id));
         if (!available) {
           throw new ConflictException("No tables available for requested time");
         }
@@ -143,8 +166,6 @@ export class BookingsService {
             partySize: dto.partySize,
             startsAt,
             endsAt,
-            comment: dto.comment,
-            specialRequests: dto.specialRequests,
             status: "ACTIVE",
             idempotencyKey,
             expiresAt: new Date(Date.now() + 5 * 60 * 1000)
@@ -180,7 +201,7 @@ export class BookingsService {
       throw new ForbiddenException("Tenant required");
     }
 
-    return this.prisma.withTenant(tenantId, async (tx: any) => {
+    return this.prisma.withTenant(tenantId, async (tx) => {
       const hold = await tx.bookingHold.findUnique({ where: { id: dto.holdId } });
       if (!hold || hold.tenantId !== tenantId) {
         throw new NotFoundException("Hold not found");
@@ -192,18 +213,22 @@ export class BookingsService {
         throw new BadRequestException("Hold expired");
       }
 
+      const bookingNumber = `BK-${hold.id.slice(0, 8).toUpperCase()}`;
+      const qrToken = randomUUID();
+      const cancelToken = randomUUID();
+
       const booking = await tx.booking.create({
         data: {
           tenantId,
           restaurantId: hold.restaurantId,
-          userId,
-          customerId: hold.customerId,
+          customerId: hold.customerId ?? userId,
           partySize: hold.partySize,
           startsAt: hold.startsAt,
           endsAt: hold.endsAt,
           status: "CONFIRMED",
-          comment: hold.comment,
-          specialRequests: hold.specialRequests
+          bookingNumber,
+          qrToken,
+          cancelToken
         }
       });
 
@@ -217,30 +242,24 @@ export class BookingsService {
         data: { status: "CONSUMED" }
       });
 
-      const bookingNumber = `BK-${booking.id.slice(0, 8).toUpperCase()}`;
-      await tx.booking.update({
-        where: { id: booking.id },
-        data: { bookingNumber }
-      });
-
       return {
         id: booking.id,
         bookingNumber,
         status: booking.status,
         startsAt: booking.startsAt.toISOString(),
-        qrToken: randomUUID(),
+        qrToken,
         cancelUrl: `/bookings/${booking.id}/cancel`,
         calendarUrl: `data:text/calendar,BOOKING:${booking.id}`
       };
     });
   }
 
-  async cancel(userId: string, tenantId: string | null, bookingId: string, dto: { reason?: string }) {
+  async cancel(userId: string, tenantId: string | null, bookingId: string, _dto: { reason?: string }) {
     if (!tenantId) {
       throw new ForbiddenException("Tenant required");
     }
 
-    return this.prisma.withTenant(tenantId, async (tx: any) => {
+    return this.prisma.withTenant(tenantId, async (tx) => {
       const booking = await tx.booking.findUnique({ where: { id: bookingId } });
       if (!booking || booking.tenantId !== tenantId) {
         throw new NotFoundException("Booking not found");
@@ -255,9 +274,7 @@ export class BookingsService {
         where: { id: bookingId },
         data: {
           status: "CANCELLED",
-          cancelReason: dto.reason,
-          cancelledAt: new Date(),
-          cancelledBy: userId
+          cancelledAt: new Date()
         }
       });
 

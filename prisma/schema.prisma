@@ -225,6 +225,7 @@ model Restaurant {
   averageCheck   Int?
   depositEnabled Boolean          @default(false)
   depositAmount  Int?
+  layoutVersion  Int              @default(1)
   settings       Json             @default("{}")
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt

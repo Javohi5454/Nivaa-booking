@@ -1,7 +1,8 @@
-import { Controller, Get, Post, Body, UseGuards, Request } from "@nestjs/common";
+import { Controller, Post, Body, UseGuards, Request } from "@nestjs/common";
 import { QueueService } from "./queue.service";
 import { CreateQueueEntryDto } from "./dto";
-import { AuthGuard } from "../../shared/auth.guard";
+import { AuthGuard, AuthUser } from "../../shared/auth.guard";
+import type { Request as ExpressRequest } from "express";
 
 @Controller("queue")
 export class QueueController {
@@ -9,7 +10,7 @@ export class QueueController {
 
   @Post()
   @UseGuards(AuthGuard)
-  create(@Request() req: any, @Body() dto: CreateQueueEntryDto) {
+  create(@Request() req: ExpressRequest & { user: AuthUser }, @Body() dto: CreateQueueEntryDto) {
     return this.queue.create(req.user.sub, req.user.tenantId, dto);
   }
 }

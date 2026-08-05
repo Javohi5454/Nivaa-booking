@@ -1,4 +1,4 @@
-import { IsArray, IsInt, IsNumber, IsObject, IsOptional, IsString, Min } from "class-validator";
+import { IsArray, IsInt, IsNumber, IsOptional, IsString, IsUUID, Min } from "class-validator";
 
 export class TableDto {
   @IsString()
@@ -38,6 +38,10 @@ export class TableDto {
   @IsInt()
   @Min(1)
   capacityMax!: number;
+
+  @IsOptional()
+  @IsUUID()
+  zoneId?: string;
 }
 
 export class UpdateFloorLayoutDto {

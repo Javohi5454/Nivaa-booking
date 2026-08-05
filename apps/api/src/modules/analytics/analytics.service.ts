@@ -16,7 +16,7 @@ export class AnalyticsService {
       throw new ForbiddenException("Invalid date range");
     }
 
-    return this.prisma.withTenant(tenantId, async (tx: any) => {
+    return this.prisma.withTenant(tenantId, async (tx) => {
       const todayStart = new Date();
       todayStart.setHours(0, 0, 0, 0);
 
@@ -56,15 +56,17 @@ export class AnalyticsService {
       const reservationCounts = await tx.bookingTable.groupBy({
         by: ["tableId"],
         where: {
-          createdAt: { gte: fromDate, lte: toDate },
-          booking: { status: { in: ["CONFIRMED", "SEATED", "COMPLETED"] } }
+          booking: {
+            createdAt: { gte: fromDate, lte: toDate },
+            status: { in: ["CONFIRMED", "SEATED", "COMPLETED"] }
+          }
         },
-        _count: { id: true }
+        _count: { tableId: true }
       });
 
-      const heatMap = reservationCounts.map((item: any) => ({
+      const heatMap = reservationCounts.map((item) => ({
         tableId: item.tableId,
-        bookingCount: item._count.id
+        bookingCount: item._count.tableId
       }));
 
       return {
