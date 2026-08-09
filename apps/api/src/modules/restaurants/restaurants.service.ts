@@ -41,15 +41,23 @@ export class RestaurantsService {
       })
     );
 
-    return restaurants.map((restaurant) => ({
-      id: restaurant.id,
-      name: restaurant.name,
-      slug: restaurant.slug,
-      district: restaurant.district,
-      city: restaurant.city,
-      averageCheck: restaurant.averageCheck,
-      cuisines: restaurant.cuisines.map((item) => item.cuisine.name)
-    }));
+    return restaurants.map((restaurant) => {
+      const settings = (restaurant.settings ?? {}) as {
+        imageUrl?: string;
+        priceSegment?: string;
+      };
+      return {
+        id: restaurant.id,
+        name: restaurant.name,
+        slug: restaurant.slug,
+        district: restaurant.district,
+        city: restaurant.city,
+        averageCheck: restaurant.averageCheck,
+        photo: settings.imageUrl ?? null,
+        priceSegment: settings.priceSegment ?? null,
+        cuisines: restaurant.cuisines.map((item) => item.cuisine.name)
+      };
+    });
   }
 
   async availability(restaurantId: string, date: string, time: string, partySize: number, timezone?: string, durationMinutes?: number) {

@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CheckCircle2, Clock, RefreshCw, Armchair } from "lucide-react";
+import { CheckCircle2, Clock, RefreshCw, Armchair, CalendarCheck2 } from "lucide-react";
 import { useBookingStore } from "@/src/lib/booking-store";
+import { getBookingTimezone, toLocalStartsAt } from "@/src/lib/booking-time";
 import { useCreateHold, useConfirmBooking, isConflictError } from "@/src/hooks/use-booking";
+import { DURATION_OPTIONS } from "@/src/lib/slots";
 import { SlotPicker } from "./SlotPicker";
 import { GuestForm, type GuestDetails } from "./GuestForm";
 import type { Booking, BookingHold } from "@/lib/api/types";
@@ -15,6 +18,8 @@ interface BookingPanelProps {
   restaurantName?: string;
   availabilityLoaded: boolean;
   onRefreshAvailability: () => void;
+  selectedTableLabel?: string | null;
+  availableTableIds: string[];
 }
 
 const STEP_ORDER = ["slot", "table", "details", "hold", "done"] as const;
@@ -31,6 +36,8 @@ export function BookingPanel({
   restaurantName,
   availabilityLoaded,
   onRefreshAvailability,
+  selectedTableLabel,
+  availableTableIds,
 }: BookingPanelProps) {
   const {
     date,
@@ -50,10 +57,22 @@ export function BookingPanel({
   const [hold, setHold] = useState<BookingHold | null>(null);
   const [booking, setBooking] = useState<Booking | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
+  const [now, setNow] = useState<number>(() => Date.now());
 
   const createHold = useCreateHold();
   const confirmBooking = useConfirmBooking();
   const reduceMotion = useReducedMotion();
+
+  // Live countdown for the hold-expiry window (ticked only while on the hold step).
+  useEffect(() => {
+    if (step !== "hold") return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [step, hold?.id, hold?.expiresAt]);
+
+  const durationLabel =
+    DURATION_OPTIONS.find((o) => o.value === duration)?.label ??
+    `${duration} мин`;
 
   // Direction of the step transition: forward = slide in from the right,
   // backward = slide in from the left (movement matches the user's intent).
@@ -82,12 +101,19 @@ export function BookingPanel({
 
   const submitGuest = async (details: GuestDetails) => {
     setConflict(null);
-    const startsAt = `${date}T${time}:00.000Z`;
+    if (!selectedTableId) {
+      setStep("table");
+      return;
+    }
+    const startsAt = toLocalStartsAt(date, time);
     try {
       const result = await createHold.mutateAsync({
         restaurantId,
         partySize,
         startsAt,
+        timezone: getBookingTimezone(),
+        durationMinutes: duration,
+        tableId: selectedTableId,
         comment: details.comment || undefined,
         firstName: details.firstName,
         lastName: details.lastName || undefined,
@@ -230,18 +256,49 @@ export function BookingPanel({
                     <Clock className="h-6 w-6 animate-pulse" />
                     <p className="text-sm">Проверяем доступность столов...</p>
                   </div>
+                ) : availableTableIds.length === 0 ? (
+                  <div className="flex flex-col items-center gap-3 py-8 text-center">
+                    <Armchair className="h-8 w-8 text-muted-foreground" />
+                    <div>
+                      <p className="font-serif text-[20px] font-semibold text-espresso">
+                        Свободных столов нет
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        На {date} в {time} на {partySize} гостей зал занят.
+                        Попробуйте другое время.
+                      </p>
+                    </div>
+                    <button
+                      onClick={changeSlot}
+                      className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-terracotta px-5 text-sm font-semibold text-cream transition-colors hover:bg-brand-terracotta-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Clock className="h-4 w-4" /> Выбрать другое время
+                    </button>
+                  </div>
                 ) : (
                   <>
                     <p className="text-sm text-muted-foreground">
-                      Нажмите на свободный стол на карте, чтобы выбрать его.
+                      Свободно столов:{" "}
+                      <strong className="text-foreground">
+                        {availableTableIds.length}
+                      </strong>
+                      . Нажмите на свободный стол на карте, чтобы выбрать его.
                     </p>
                     {selectedTableId ? (
-                      <div className="rounded-xl border border-brand-gold/50 bg-brand-gold/10 p-3 text-sm">
-                        Стол выбран · {partySize} гостей · {date} в {time}
+                      <div className="flex items-start justify-between gap-3 rounded-xl border border-brand-gold/50 bg-brand-gold/10 p-3 text-sm">
+                        <div>
+                          <p className="font-semibold text-espresso">
+                            {selectedTableLabel ?? "Стол выбран"}
+                          </p>
+                          <p className="mt-0.5 text-muted-foreground">
+                            {date} в {time} · {partySize} гостей · {durationLabel}
+                          </p>
+                        </div>
+                        <Armchair className="h-5 w-5 shrink-0 text-brand-terracotta" />
                       </div>
                     ) : (
                       <div className="rounded-xl border border-dashed border-border p-3 text-center text-sm text-muted-foreground">
-                        Стол ещё не выбран
+                        Стол ещё не выбран — нажмите на карте выше
                       </div>
                     )}
                     <button
@@ -257,11 +314,22 @@ export function BookingPanel({
             )}
 
             {step === "details" && (
-              <GuestForm
-                submitting={busy}
-                onSubmit={(d) => void submitGuest(d)}
-                onBack={() => (selectedTableId ? setStep("table") : setStep("slot"))}
-              />
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/60 px-3 py-2.5 text-xs text-muted-foreground">
+                  <span>
+                    {date} в {time} · {partySize} гост.
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                    <Armchair className="h-3.5 w-3.5 text-brand-terracotta" />
+                    {selectedTableLabel ?? "Стол"} · {durationLabel}
+                  </span>
+                </div>
+                <GuestForm
+                  submitting={busy}
+                  onSubmit={(d) => void submitGuest(d)}
+                  onBack={() => (selectedTableId ? setStep("table") : setStep("slot"))}
+                />
+              </div>
             )}
 
             {step === "hold" && hold && (
@@ -274,17 +342,32 @@ export function BookingPanel({
                     Столик удержан!
                   </h3>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {date} в {time} · {partySize} гостей
+                    {selectedTableLabel ?? "Стол"} · {date} в {time} · {partySize}{" "}
+                    гостей · {durationLabel}
                   </p>
-                  {hold.expiresAt && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Удерживается до{" "}
-                      {new Date(hold.expiresAt).toLocaleTimeString("ru-RU", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
-                  )}
+                  {hold.expiresAt && (() => {
+                    const msLeft = new Date(hold.expiresAt!).getTime() - now;
+                    const expired = msLeft <= 0;
+                    const minutes = Math.max(0, Math.floor(msLeft / 60_000));
+                    const seconds = Math.max(
+                      0,
+                      Math.floor((msLeft % 60_000) / 1000)
+                    );
+                    return (
+                      <p
+                        className={cn(
+                          "mt-2 text-xs tabular-nums",
+                          expired ? "text-destructive" : "text-muted-foreground"
+                        )}
+                      >
+                        {expired
+                          ? "Время удержания истекло — попробуйте заново"
+                          : `Удерживается ещё ${String(minutes).padStart(2, "0")}:${String(
+                              seconds
+                            ).padStart(2, "0")}`}
+                      </p>
+                    );
+                  })()}
                 </div>
                 <button
                   disabled={busy}
@@ -329,9 +412,19 @@ export function BookingPanel({
                     </p>
                   )}
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Ждём вас {date} в {time}. Приятного вечера!
+                    {restaurantName ?? "Ресторан"} · {selectedTableLabel ?? "Стол"} ·{" "}
+                    {date} в {time} · {partySize} гост., {durationLabel}
+                  </p>
+                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                    Копия брони и кнопка отмены — на странице «Мои брони».
                   </p>
                 </div>
+                <Link
+                  href="/bookings"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-terracotta py-3 text-sm font-semibold text-cream shadow-soft transition-colors hover:bg-brand-terracotta-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <CalendarCheck2 className="h-4 w-4" /> Мои брони
+                </Link>
               </div>
             )}
           </motion.div>

@@ -138,9 +138,11 @@ export default function DashboardPage() {
                   return (
                     <div
                       key={item.tableId}
-                      className="rounded-xl border border-border/70 p-3 text-center"
+                      className="rounded-xl border border-border/70 p-3 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       style={{
-                        backgroundColor: `hsl(17 58% 42% / ${0.08 + heat * 0.85})`,
+                        backgroundColor: `hsl(var(--primary) / ${
+                          0.08 + heat * 0.85
+                        })`,
                       }}
                     >
                       <div className="truncate text-sm font-medium text-espresso">

@@ -307,6 +307,9 @@ export interface components {
             district?: string;
             city?: string;
             averageCheck?: number;
+            /** Format: uri */
+            photo?: string | null;
+            priceSegment?: string | null;
             cuisines?: string[];
         };
         Cuisine: {

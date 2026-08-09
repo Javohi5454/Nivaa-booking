@@ -9,18 +9,20 @@ export interface AvailabilityParams {
   date?: string;
   time?: string;
   partySize: number;
+  timezone?: string;
+  durationMinutes?: number;
 }
 
 /** Per-slot table availability; `tableIds` = tables you can book for this slot. */
 export function useAvailability(params: AvailabilityParams) {
-  const { restaurantId, date, time, partySize } = params;
+  const { restaurantId, date, time, partySize, timezone, durationMinutes } = params;
   const enabled = Boolean(restaurantId && date && time && partySize > 0);
 
   return useQuery({
-    queryKey: ["availability", restaurantId, date, time, partySize],
+    queryKey: ["availability", restaurantId, date, time, partySize, durationMinutes, timezone],
     queryFn: () =>
       apiFetch<AvailabilityResponse>(`/restaurants/${restaurantId}/availability`, {
-        params: { date: date!, time: time!, partySize },
+        params: { date: date!, time: time!, partySize, timezone, durationMinutes },
       }),
     enabled,
     staleTime: 30_000,

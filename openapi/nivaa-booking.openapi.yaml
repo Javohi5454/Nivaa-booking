@@ -503,6 +503,8 @@ components:
         district: { type: string }
         city: { type: string }
         averageCheck: { type: integer }
+        photo: { type: string, format: uri, nullable: true }
+        priceSegment: { type: string, nullable: true, enum: ['$', '$$', '$$$'] }
         cuisines:
           type: array
           items: { type: string }

@@ -70,6 +70,21 @@
   h3 {
     font-family: var(--font-serif), Georgia, serif;
   }
+
+  /* Hover motion is only for precise pointers — never sticky on touch. */
+  @media (hover: hover) and (pointer: fine) {
+    .card-lift {
+      transition-property: transform, box-shadow, border-color, background-color;
+      transition-duration: 200ms;
+      transition-timing-function: ease-out;
+    }
+    .card-lift:hover {
+      transform: translateY(-4px);
+    }
+    .card-img-zoom:hover {
+      transform: scale(1.04);
+    }
+  }
 }
 
 

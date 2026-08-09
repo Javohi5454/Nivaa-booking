@@ -224,6 +224,38 @@ export default function FloorPlanPage() {
                 <div
                   key={t.id}
                   onPointerDown={onPointerDown(t)}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${t.label}, переместить стрелками`}
+                  onKeyDown={(e) => {
+                    const step = 4;
+                    const deltas: Record<string, [number, number]> = {
+                      ArrowLeft: [-step, 0],
+                      ArrowRight: [step, 0],
+                      ArrowUp: [0, -step],
+                      ArrowDown: [0, step],
+                    };
+                    const delta = deltas[e.key];
+                    if (!delta) return;
+                    e.preventDefault();
+                    setSaveState("dirty");
+                    setLayout((p) =>
+                      p
+                        ? {
+                            ...p,
+                            tables: p.tables.map((c) =>
+                              c.id === t.id
+                                ? {
+                                    ...c,
+                                    x: c.x + delta[0],
+                                    y: c.y + delta[1],
+                                  }
+                                : c
+                            ),
+                          }
+                        : p
+                    );
+                  }}
                   style={{
                     position: "absolute",
                     left: t.x,
@@ -236,7 +268,7 @@ export default function FloorPlanPage() {
                     zIndex: dragging ? 20 : 1,
                   }}
                   className={cn(
-                    "flex flex-col items-center justify-center border-2 select-none transition-shadow",
+                    "flex flex-col items-center justify-center border-2 select-none transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     shapeClass(t.shape),
                     dragging
                       ? "border-brand-terracotta bg-brand-terracotta/40 text-cream shadow-soft-lg"
