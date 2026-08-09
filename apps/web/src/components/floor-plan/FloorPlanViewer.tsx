@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Plus, Minus, Maximize } from "lucide-react";
+import { Plus, Minus, Maximize, Armchair } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FloorTable, TablePresentation } from "@/lib/api/types";
 
@@ -176,6 +176,22 @@ export function FloorPlanViewer({
     >
       {/* Hall frame */}
       <div className="pointer-events-none absolute inset-3 rounded-xl border border-border/50" />
+
+      {tables.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <div className="max-w-xs px-6 text-center">
+            <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-brand-sand text-brand-terracotta-dark">
+              <Armchair className="h-6 w-6" />
+            </div>
+            <p className="font-serif text-[20px] font-semibold leading-[1.2] text-espresso">
+              Схема зала пока не заполнена
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Загляните позже — мы готовим планировку для этого ресторана.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div
         className="absolute left-0 top-0 origin-top-left"

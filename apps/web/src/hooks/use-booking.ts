@@ -18,6 +18,9 @@ export interface HoldInput {
   partySize: number;
   startsAt: string;
   comment?: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
 }
 
 /** Create a 5-minute race-safe booking hold. Throws on 409 Conflict. */

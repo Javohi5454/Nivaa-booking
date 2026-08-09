@@ -1,4 +1,4 @@
-import { ConflictException, BadRequestException, NotFoundException, ForbiddenException } from "@nestjs/common";
+import { ConflictException, BadRequestException, NotFoundException } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { PrismaService } from "../../shared/prisma.service";
 import { RedisService } from "../../shared/redis.service";
@@ -91,14 +91,16 @@ describe("BookingsService", () => {
   describe("createHold", () => {
     const dto = { restaurantId: "rest-1", partySize: 2, startsAt: "2026-07-20T19:00:00.000Z", customerId: "cust-1" };
 
-    it("should throw ForbiddenException when no tenant", async () => {
-      await expect(service.createHold(userId, null, dto, "key-1")).rejects.toThrow(ForbiddenException);
+    it("should throw NotFoundException when restaurant missing", async () => {
+      mockTx.restaurant.findUnique.mockResolvedValue(null);
+      await expect(service.createHold(dto, "key-1")).rejects.toThrow(NotFoundException);
     });
 
     it("should return existing hold on repeated idempotencyKey", async () => {
       const h = { id: "hold-1", status: "ACTIVE", expiresAt: new Date(Date.now() + 300000), tenantId };
+      mockTx.restaurant.findUnique.mockResolvedValue(mockRestaurant);
       mockTx.bookingHold.findFirst.mockResolvedValue(h);
-      const result = await service.createHold(userId, tenantId, dto, "same-key");
+      const result = await service.createHold(dto, "same-key");
       expect(redis.lock).not.toHaveBeenCalled();
       expect(result.id).toBe("hold-1");
     });
@@ -109,7 +111,7 @@ describe("BookingsService", () => {
       mockTx.restaurantTable.findMany.mockResolvedValue([mockTable]);
       mockTx.bookingTable.findMany.mockResolvedValue([]);
       mockTx.bookingHold.create.mockResolvedValue({ id: "hold-new", status: "ACTIVE", expiresAt: new Date(Date.now() + 300000) });
-      const result = await service.createHold(userId, tenantId, dto, "new-key");
+      const result = await service.createHold(dto, "new-key");
       expect(redis.lock).toHaveBeenCalled();
       expect(result.id).toBe("hold-new");
     });
@@ -119,7 +121,7 @@ describe("BookingsService", () => {
       mockTx.restaurant.findUnique.mockResolvedValue(mockRestaurant);
       mockTx.restaurantTable.findMany.mockResolvedValue([mockTable]);
       mockTx.bookingTable.findMany.mockResolvedValue([{ tableId: "table-1" }]);
-      await expect(service.createHold(userId, tenantId, dto, "new-key")).rejects.toThrow(ConflictException);
+      await expect(service.createHold(dto, "new-key")).rejects.toThrow(ConflictException);
     });
   });
 
@@ -129,19 +131,19 @@ describe("BookingsService", () => {
     it("should confirm a valid hold", async () => {
       mockTx.bookingHold.findUnique.mockResolvedValue(activeHold);
       mockTx.booking.create.mockResolvedValue({ id: "book-1", bookingNumber: "BK-HOLD-1", status: "CONFIRMED", startsAt: activeHold.startsAt, qrToken: "qr-1", cancelToken: "cancel-1" });
-      const result = await service.confirm(userId, tenantId, { holdId: "hold-1" });
+      const result = await service.confirm({ holdId: "hold-1" });
       expect(result.id).toBe("book-1");
       expect(mockTx.bookingHold.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "CONSUMED" } }));
     });
 
     it("should throw NotFoundException when hold not found", async () => {
       mockTx.bookingHold.findUnique.mockResolvedValue(null);
-      await expect(service.confirm(userId, tenantId, { holdId: "nonexistent" })).rejects.toThrow(NotFoundException);
+      await expect(service.confirm({ holdId: "nonexistent" })).rejects.toThrow(NotFoundException);
     });
 
     it("should throw BadRequestException when hold expired", async () => {
       mockTx.bookingHold.findUnique.mockResolvedValue({ ...activeHold, expiresAt: new Date(Date.now() - 1000) });
-      await expect(service.confirm(userId, tenantId, { holdId: "hold-1" })).rejects.toThrow(BadRequestException);
+      await expect(service.confirm({ holdId: "hold-1" })).rejects.toThrow(BadRequestException);
     });
   });
 

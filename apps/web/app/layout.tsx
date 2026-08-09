@@ -4,13 +4,13 @@ import "./globals.css";
 import { Providers } from "@/src/components/providers";
 
 const manrope = Manrope({
-  subsets: ["latin"],
+  subsets: ["latin", "cyrillic"],
   variable: "--font-sans",
   display: "swap",
 });
 
 const playfair = Playfair_Display({
-  subsets: ["latin"],
+  subsets: ["latin", "cyrillic"],
   variable: "--font-serif",
   display: "swap",
 });

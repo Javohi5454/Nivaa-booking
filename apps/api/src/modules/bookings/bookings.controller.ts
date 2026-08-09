@@ -26,18 +26,16 @@ export class BookingsController {
   }
 
   @Post("holds")
-  @UseGuards(AuthGuard)
-  createHold(@Request() req: ExpressRequest & { user: AuthUser }, @Body() dto: CreateHoldDto, @Headers("idempotency-key") idempotencyKey: string) {
+  createHold(@Body() dto: CreateHoldDto, @Headers("idempotency-key") idempotencyKey: string) {
     if (!idempotencyKey) {
       throw new BadRequestException("Missing Idempotency-Key header");
     }
-    return this.bookings.createHold(req.user.sub, req.user.tenantId, dto, idempotencyKey);
+    return this.bookings.createHold(dto, idempotencyKey);
   }
 
   @Post("confirm")
-  @UseGuards(AuthGuard)
-  confirm(@Request() req: ExpressRequest & { user: AuthUser }, @Body() dto: ConfirmBookingDto) {
-    return this.bookings.confirm(req.user.sub, req.user.tenantId, dto);
+  confirm(@Body() dto: ConfirmBookingDto) {
+    return this.bookings.confirm(dto);
   }
 
   @Delete(":id")

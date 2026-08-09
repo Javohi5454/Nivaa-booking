@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, TableShape } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
 
 const prisma = new PrismaClient();
@@ -118,6 +118,94 @@ async function main() {
     },
   });
   console.log(`Restaurant ready: ${restaurant.id} (${restaurant.slug})`);
+
+  // --- Floor-plan demo data: Floor -> Hall -> Zone -> tables -----------------
+  // The layout endpoint (/restaurants/:id/layout) returns an empty array unless
+  // the restaurant has RestaurantTable rows, which are bound to a Zone.
+  const zoneName = "Основной зал";
+  let floor = await prisma.floor.findFirst({
+    where: { restaurantId: restaurant.id, name: zoneName },
+  });
+  if (!floor) {
+    floor = await prisma.floor.create({
+      data: { tenantId: tenant.id, restaurantId: restaurant.id, name: zoneName, sortOrder: 1 },
+    });
+  }
+
+  let hall = await prisma.hall.findFirst({
+    where: { restaurantId: restaurant.id, name: zoneName },
+  });
+  if (!hall) {
+    hall = await prisma.hall.create({
+      data: { tenantId: tenant.id, restaurantId: restaurant.id, floorId: floor.id, name: zoneName, sortOrder: 1 },
+    });
+  }
+
+  let zone = await prisma.zone.findFirst({
+    where: { restaurantId: restaurant.id, name: zoneName },
+  });
+  if (!zone) {
+    zone = await prisma.zone.create({
+      data: {
+        tenantId: tenant.id,
+        restaurantId: restaurant.id,
+        hallId: hall.id,
+        name: zoneName,
+        isVip: false,
+        isTerrace: false,
+        color: "#b58a4a",
+      },
+    });
+  }
+
+  const demoTables: {
+    label: string;
+    shape: TableShape;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    capacityMin: number;
+    capacityMax: number;
+  }[] = [
+    { label: "Стол 1", shape: "RECTANGLE", x: 80, y: 80, width: 120, height: 90, capacityMin: 2, capacityMax: 4 },
+    { label: "Стол 2", shape: "RECTANGLE", x: 260, y: 80, width: 120, height: 90, capacityMin: 2, capacityMax: 4 },
+    { label: "Стол 3", shape: "CIRCLE", x: 440, y: 100, width: 90, height: 90, capacityMin: 4, capacityMax: 6 },
+    { label: "Стол 4", shape: "RECTANGLE", x: 80, y: 240, width: 140, height: 100, capacityMin: 4, capacityMax: 6 },
+    { label: "Стол 5", shape: "RECTANGLE", x: 280, y: 240, width: 140, height: 100, capacityMin: 4, capacityMax: 6 },
+    { label: "Стол 6", shape: "OVAL", x: 480, y: 250, width: 110, height: 80, capacityMin: 6, capacityMax: 8 },
+    { label: "Стол 7", shape: "RECTANGLE", x: 90, y: 400, width: 180, height: 110, capacityMin: 6, capacityMax: 10 },
+    { label: "Стол 8", shape: "CIRCLE", x: 360, y: 420, width: 100, height: 100, capacityMin: 2, capacityMax: 4 },
+  ];
+
+  for (const t of demoTables) {
+    await prisma.restaurantTable.upsert({
+      where: {
+        tenantId_restaurantId_label: {
+          tenantId: tenant.id,
+          restaurantId: restaurant.id,
+          label: t.label,
+        },
+      },
+      update: {},
+      create: {
+        tenantId: tenant.id,
+        restaurantId: restaurant.id,
+        zoneId: zone.id,
+        label: t.label,
+        shape: t.shape,
+        status: "FREE",
+        capacityMin: t.capacityMin,
+        capacityMax: t.capacityMax,
+        x: t.x,
+        y: t.y,
+        width: t.width,
+        height: t.height,
+        rotation: 0,
+      },
+    });
+  }
+  console.log(`Floor-plan ready: ${demoTables.length} tables in zone "${zone.name}"`);
 
   console.log("\nSeed complete.");
   console.log(`  Tenant slug:   ${tenant.slug}`);

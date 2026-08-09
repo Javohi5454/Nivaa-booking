@@ -1,8 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { setTokens } from "@/lib/auth";
+import { BrandMark } from "@/src/components/site/BrandMark";
+
+const inputClass =
+  "h-11 w-full rounded-xl border border-input bg-card px-3 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
@@ -21,34 +26,86 @@ export default function AdminLoginPage() {
       setTokens(res.accessToken, res.refreshToken);
       window.location.href = "/admin/dashboard";
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Login failed");
+      setError(err instanceof ApiError ? err.message : "Не удалось войти. Проверьте данные.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <main className="min-h-screen bg-background flex items-center justify-center">
-      <div className="max-w-sm w-full bg-card rounded-xl shadow-soft p-8">
-        <h1 className="text-2xl font-bold text-espresso mb-6">Вход в панель</h1>
-        {error && <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4">{error}</div>}
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-1">Email</label>
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)}
-              className="w-full px-3 py-2 border border-input rounded-lg" placeholder="admin@demo.uz" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-1">Пароль</label>
-            <input type="password" value={password} onChange={e => setPassword(e.target.value)}
-              className="w-full px-3 py-2 border border-input rounded-lg" />
-          </div>
-          <button onClick={login} disabled={loading || !email || !password}
-            className="w-full bg-brand-terracotta text-white py-3 rounded-lg hover:bg-brand-terracotta-dark disabled:opacity-50">
-            {loading ? "Вход..." : "Войти"}
-          </button>
+    <div className="flex min-h-screen flex-col bg-background">
+      <header className="border-b border-border/60 bg-card/80">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <BrandMark />
+          <Link
+            href="/"
+            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            На сайт
+          </Link>
         </div>
-      </div>
-    </main>
+      </header>
+      <main className="mx-auto flex w-full max-w-md flex-1 items-center px-4 py-12">
+        <div className="w-full rounded-2xl border border-border/70 bg-card p-8 shadow-soft">
+          <h1 className="font-serif text-[25px] font-semibold leading-[1.2] text-espresso">
+            Вход в панель
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Только для администраторов ресторанов
+          </p>
+          {error && (
+            <div
+              className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              role="alert"
+            >
+              {error}
+            </div>
+          )}
+          <form
+            className="mt-6 space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void login();
+            }}
+          >
+            <div>
+              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground">
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                className={inputClass}
+                placeholder="admin@demo.nivaa.local"
+              />
+            </div>
+            <div>
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-foreground">
+                Пароль
+              </label>
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                className={inputClass}
+                placeholder="••••••••"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading || !email || !password}
+              className="w-full rounded-xl bg-brand-terracotta py-3 text-sm font-semibold text-cream shadow-soft transition-colors hover:bg-brand-terracotta-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {loading ? "Входим..." : "Войти"}
+            </button>
+          </form>
+        </div>
+      </main>
+    </div>
   );
 }

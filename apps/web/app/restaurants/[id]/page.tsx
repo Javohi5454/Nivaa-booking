@@ -131,8 +131,8 @@ export default function RestaurantFloorPlanPage() {
 
         {/* Map + booking panel */}
         <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-          <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
-            <div className="flex min-h-[420px] flex-col gap-4">
+          <div className="lg:grid lg:grid-cols-[1fr_400px] lg:gap-6">
+            <div className="flex min-h-[420px] flex-col gap-4 pb-[560px] lg:pb-0">
               {layoutLoading || !layout ? (
                 <div className="grid flex-1 place-items-center rounded-2xl border border-border/70 bg-card animate-pulse">
                   <p className="text-sm text-muted-foreground">Загружаем схему зала...</p>
@@ -150,7 +150,7 @@ export default function RestaurantFloorPlanPage() {
               <Legend />
             </div>
 
-            <div className="lg:h-[70vh]">
+            <div className="fixed inset-x-0 bottom-0 z-50 max-h-[82vh] lg:static lg:inset-auto lg:z-auto lg:h-[70vh] lg:max-h-none">
               <BookingPanel
                 restaurantId={restaurantId}
                 restaurantName={restaurant?.name}

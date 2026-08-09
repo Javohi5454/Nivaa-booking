@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { MapPin, Users, ArrowRight, Search } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
 import type { Restaurant } from "@/lib/api/types";
@@ -19,6 +20,7 @@ export default function RestaurantsPage() {
   const [partySize, setPartySize] = useState("");
 
   const party = partySize ? Number(partySize) : undefined;
+  const reduce = useReducedMotion();
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["restaurants", city, district, cuisine, party],
@@ -113,11 +115,22 @@ export default function RestaurantsPage() {
                   <p className="text-muted-foreground">Ничего не найдено</p>
                 </div>
               ) : (
-                <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                <motion.div
+                  className="grid gap-5 md:grid-cols-2 lg:grid-cols-3"
+                  initial={reduce ? false : "hidden"}
+                  animate="show"
+                  variants={{ show: { transition: { staggerChildren: reduce ? 0 : 0.05 } } }}
+                >
                   {data.map((r) => (
-                    <Link
+                    <motion.div
                       key={r.id}
-                      href={`/restaurants/${r.id}`}
+                      variants={{
+                        hidden: { opacity: 0, y: 16 },
+                        show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] } },
+                      }}
+                    >
+                      <Link
+                        href={`/restaurants/${r.id}`}
                       className="group flex flex-col justify-between rounded-2xl border border-border/70 bg-card p-6 shadow-soft transition-all hover:-translate-y-1 hover:border-brand-terracotta/50 hover:shadow-soft-lg"
                     >
                       <div>
@@ -155,8 +168,9 @@ export default function RestaurantsPage() {
                         </span>
                       </div>
                     </Link>
+                    </motion.div>
                   ))}
-                </div>
+                </motion.div>
               )}
             </>
           )}

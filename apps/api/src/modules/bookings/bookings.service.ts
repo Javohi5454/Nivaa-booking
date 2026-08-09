@@ -75,16 +75,23 @@ export class BookingsService {
     });
   }
 
-  async createHold(userId: string, tenantId: string | null, dto: { restaurantId: string; partySize: number; startsAt: string; customerId?: string; comment?: string; specialRequests?: string }, idempotencyKey: string) {
-    if (!tenantId) {
-      throw new ForbiddenException("Tenant required");
-    }
-
+  async createHold(dto: { restaurantId: string; partySize: number; startsAt: string; customerId?: string; comment?: string; specialRequests?: string; firstName?: string; lastName?: string; phone?: string }, idempotencyKey: string) {
     const startsAt = new Date(dto.startsAt);
     if (Number.isNaN(startsAt.getTime())) {
       throw new BadRequestException("Invalid startsAt");
     }
     const endsAt = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000);
+
+    const restaurant = await this.prisma.asPlatform((tx) =>
+      tx.restaurant.findUnique({
+        where: { id: dto.restaurantId },
+        select: { id: true, tenantId: true }
+      })
+    );
+    if (!restaurant || restaurant.id !== dto.restaurantId) {
+      throw new NotFoundException("Restaurant not found");
+    }
+    const tenantId = restaurant.tenantId;
 
     // Idempotency check: return existing hold if this key was already used
     const existing = await this.prisma.withTenant(tenantId, async (tx) => {
@@ -124,8 +131,8 @@ export class BookingsService {
           };
         }
 
-        const restaurant = await tx.restaurant.findUnique({ where: { id: dto.restaurantId } });
-        if (!restaurant || restaurant.status !== "ACTIVE") {
+        const restaurant2 = await tx.restaurant.findUnique({ where: { id: dto.restaurantId } });
+        if (!restaurant2 || restaurant2.status !== "ACTIVE") {
           throw new NotFoundException("Restaurant not found");
         }
 
@@ -158,11 +165,34 @@ export class BookingsService {
           throw new ConflictException("No tables available for requested time");
         }
 
+        // Resolve the guest customer by phone (create or reuse). Booking.customerId
+        // is required, so anonymous guests need a Customer record to confirm later.
+        let customerId: string | null = dto.customerId ?? null;
+        const phone = dto.phone?.trim();
+        if (!customerId && phone) {
+          const existingCustomer = await tx.customer.findFirst({
+            where: { tenantId, phone }
+          });
+          if (existingCustomer) {
+            customerId = existingCustomer.id;
+          } else {
+            const created = await tx.customer.create({
+              data: {
+                tenantId,
+                firstName: dto.firstName || "Гость",
+                lastName: dto.lastName,
+                phone
+              }
+            });
+            customerId = created.id;
+          }
+        }
+
         const hold = await tx.bookingHold.create({
           data: {
             tenantId,
             restaurantId: dto.restaurantId,
-            customerId: dto.customerId ?? userId,
+            customerId,
             partySize: dto.partySize,
             startsAt,
             endsAt,
@@ -196,10 +226,14 @@ export class BookingsService {
     }
   }
 
-  async confirm(userId: string, tenantId: string | null, dto: { holdId: string; paymentId?: string }) {
-    if (!tenantId) {
-      throw new ForbiddenException("Tenant required");
+  async confirm(dto: { holdId: string; paymentId?: string }) {
+    const holdRef = await this.prisma.asPlatform((tx) =>
+      tx.bookingHold.findUnique({ where: { id: dto.holdId } })
+    );
+    if (!holdRef) {
+      throw new NotFoundException("Hold not found");
     }
+    const tenantId = holdRef.tenantId;
 
     return this.prisma.withTenant(tenantId, async (tx) => {
       const hold = await tx.bookingHold.findUnique({ where: { id: dto.holdId } });
@@ -212,6 +246,9 @@ export class BookingsService {
       if (hold.expiresAt < new Date()) {
         throw new BadRequestException("Hold expired");
       }
+      if (!hold.customerId) {
+        throw new BadRequestException("Guest contact is required to confirm");
+      }
 
       const bookingNumber = `BK-${hold.id.slice(0, 8).toUpperCase()}`;
       const qrToken = randomUUID();
@@ -221,7 +258,7 @@ export class BookingsService {
         data: {
           tenantId,
           restaurantId: hold.restaurantId,
-          customerId: hold.customerId ?? userId,
+          customerId: hold.customerId,
           partySize: hold.partySize,
           startsAt: hold.startsAt,
           endsAt: hold.endsAt,

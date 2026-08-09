@@ -1,122 +1,274 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Save, Check, TriangleAlert, Map as MapIcon } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { isAuthenticated } from "@/lib/auth";
+import { useQuery } from "@tanstack/react-query";
+import { AdminShell } from "@/src/components/admin/AdminShell";
+import type { Restaurant } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
 
 interface TableItem {
-  id: string; label: string;
+  id: string;
+  label: string;
   shape: "RECTANGLE" | "CIRCLE" | "OVAL" | "CUSTOM";
-  status: string; x: number; y: number; width: number; height: number;
-  rotation: number; capacityMin: number; capacityMax: number; zoneId: string;
+  status: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  capacityMin: number;
+  capacityMax: number;
+  zoneId: string;
 }
 
 interface LayoutData {
-  restaurantId: string; layoutVersion: number; tables: TableItem[];
+  restaurantId: string;
+  layoutVersion: number;
+  tables: TableItem[];
+}
+
+type SaveState = "saved" | "dirty" | "conflict" | "saving";
+
+const inputClass =
+  "h-10 rounded-xl border border-input bg-card px-3 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring";
+
+function shapeClass(shape: TableItem["shape"]): string {
+  if (shape === "CIRCLE") return "rounded-full";
+  if (shape === "OVAL") return "rounded-[50%]";
+  return "rounded-lg";
 }
 
 export default function FloorPlanPage() {
   const [layout, setLayout] = useState<LayoutData | null>(null);
   const [restaurantId, setRestaurantId] = useState("");
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [saveState, setSaveState] = useState<SaveState>("saved");
   const [dragId, setDragId] = useState<string | null>(null);
   const drag = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
-  const [version, setVersion] = useState(1);
 
-  const fetchLayout = useCallback(async () => {
-    if (!restaurantId) return;
-    if (!isAuthenticated()) { setError("Требуется токен"); return; }
-    setLoading(true); setError("");
+  const { data: restaurants = [] } = useQuery({
+    queryKey: ["admin-restaurants"],
+    queryFn: () => apiFetch<Restaurant[]>("/restaurants"),
+    staleTime: 60_000,
+  });
+
+  const fetchLayout = useCallback(async (id: string) => {
+    if (!id) return;
+    if (!isAuthenticated()) {
+      setError("Необходимо авторизоваться — войдите в панель.");
+      return;
+    }
+    setLoading(true);
+    setError("");
     try {
-      const r = await apiFetch<LayoutData>(`/admin/restaurants/${restaurantId}/layout`);
-      setLayout(r); setVersion(r.layoutVersion);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "Failed"); }
-    finally { setLoading(false); }
-  }, [restaurantId]);
+      const r = await apiFetch<LayoutData>(`/admin/restaurants/${id}/layout`);
+      setLayout(r);
+      setSaveState("saved");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Не удалось загрузить планировку");
+      setLayout(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  // Auto-load layout when restaurantId changes
   useEffect(() => {
-    if (restaurantId) fetchLayout();
+    if (restaurantId) void fetchLayout(restaurantId);
   }, [restaurantId, fetchLayout]);
 
-  const pd = useCallback((e: React.PointerEvent, t: TableItem) => {
+  const selectedName = useMemo(
+    () => restaurants.find((r) => r.id === restaurantId)?.name ?? "",
+    [restaurants, restaurantId]
+  );
+
+  const onPointerDown = (t: TableItem) => (e: React.PointerEvent) => {
     if (!layout) return;
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     setDragId(t.id);
+    setSaveState("dirty");
     drag.current = { sx: e.clientX, sy: e.clientY, ox: t.x, oy: t.y };
-  }, [layout]);
+  };
 
-  const pm = useCallback((e: React.PointerEvent) => {
+  const onPointerMove = (e: React.PointerEvent) => {
     if (!dragId || !drag.current || !layout) return;
-    setLayout(p => p ? { ...p, tables: p.tables.map(t =>
-      t.id === dragId ? { ...t, x: drag.current!.ox + e.clientX - drag.current!.sx, y: drag.current!.oy + e.clientY - drag.current!.sy } : t
-    ) } : p);
-  }, [dragId, layout]);
+    setLayout((p) =>
+      p
+        ? {
+            ...p,
+            tables: p.tables.map((t) =>
+              t.id === dragId
+                ? {
+                    ...t,
+                    x: drag.current!.ox + e.clientX - drag.current!.sx,
+                    y: drag.current!.oy + e.clientY - drag.current!.sy,
+                  }
+                : t
+            ),
+          }
+        : p
+    );
+  };
 
-  const pu = useCallback(() => { setDragId(null); drag.current = null; }, []);
+  const onPointerUp = () => {
+    setDragId(null);
+    drag.current = null;
+  };
 
-  const save = useCallback(async () => {
+  const save = async () => {
     if (!layout) return;
-    setSaving(true); setError("");
+    setSaveState("saving");
+    setError("");
     try {
       const r = await apiFetch<{ success: boolean; version: number }>(
         `/admin/restaurants/${layout.restaurantId}/layout`,
-        { method: "PUT", body: JSON.stringify({ version, tables: layout.tables }) }
+        { method: "PUT", body: JSON.stringify({ version: layout.layoutVersion, tables: layout.tables }) }
       );
-      setVersion(r.version);
+      setLayout((p) => (p ? { ...p, layoutVersion: r.version } : p));
+      setSaveState("saved");
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
-        setError("Конфликт! Кто-то изменил планировку. Обновите страницу.");
-        await fetchLayout();
-      } else { setError(e instanceof ApiError ? e.message : "Save failed"); }
-    } finally { setSaving(false); }
-  }, [layout, version, fetchLayout]);
+        setSaveState("conflict");
+        setError("Планировку изменил кто-то другой. План обновлён — сохраните изменения заново.");
+        void fetchLayout(layout.restaurantId);
+      } else {
+        setError(e instanceof ApiError ? e.message : "Не удалось сохранить");
+        setSaveState("dirty");
+      }
+    }
+  };
+
+  const saveIndicator = {
+    saved: { node: (<><Check className="h-4 w-4" /> Сохранено</>), cls: "text-brand-espresso bg-brand-gold/10 border-brand-gold/40" },
+    dirty: { node: (<><span className="h-2 w-2 rounded-full bg-brand-terracotta" /> Есть несохранённые изменения</>), cls: "text-brand-terracotta-dark bg-brand-sand border-border" },
+    saving: { node: (<><span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-terracotta border-t-transparent" /> Сохранение...</>), cls: "text-muted-foreground bg-card border-border" },
+    conflict: { node: (<><TriangleAlert className="h-4 w-4" /> Конфликт версии — план обновлён</>), cls: "text-destructive bg-destructive/5 border-destructive/30" },
+  }[saveState];
 
   return (
-    <main className="min-h-screen bg-background" onPointerMove={pm} onPointerUp={pu}>
-      <div className="max-w-6xl mx-auto px-4 py-12">
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="text-3xl font-bold text-espresso">Планировка</h1>
-          <div className="flex items-center gap-4">
-            <input value={restaurantId} onChange={e => setRestaurantId(e.target.value)}
-              className="px-3 py-1.5 border border-input rounded-lg text-sm w-72" placeholder="ID ресторана" />
-            <button onClick={fetchLayout} disabled={loading || !restaurantId}
-              className="bg-brand-terracotta text-white px-4 py-2 rounded-lg text-sm hover:bg-brand-terracotta-dark disabled:opacity-50">{loading ? "..." : "Загрузить"}</button>
-            {layout && <button onClick={save} disabled={saving}
-              className="bg-brand-terracotta text-white px-6 py-2 rounded-lg text-sm hover:bg-brand-terracotta-dark disabled:opacity-50">{saving ? "..." : `Сохранить (v${version})`}</button>}
-          </div>
+    <AdminShell>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-[31px] font-semibold leading-[1.1] text-espresso">Планировка зала</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Выберите ресторан и перетащите столики по залу</p>
         </div>
-        {error && <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">{error}<button onClick={() => setError("")} className="float-right">&times;</button></div>}
-        {layout ? (
-          <div className="bg-card rounded-xl shadow-soft p-6">
-            <div className="relative w-full h-[600px] border-2 border-border rounded-lg overflow-hidden"
-              style={{
-                backgroundImage: "linear-gradient(rgba(0,0,0,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.05) 1px, transparent 1px)",
-                backgroundSize: "40px 40px"
-              }}>
-              {layout.tables.map(t => {
-                const dragging = dragId === t.id;
-                return (
-                  <div key={t.id} onPointerDown={e => pd(e, t)}
-                    style={{
-                      position: "absolute", left: t.x, top: t.y, width: t.width, height: t.height,
-                      transform: `rotate(${t.rotation}deg)`, cursor: dragging ? "grabbing" : "grab",
-                      touchAction: "none", zIndex: dragging ? 10 : 1, opacity: dragging ? 0.8 : 1
-                    }}
-                    className={`rounded-lg border-2 flex items-center justify-center text-xs font-bold select-none ${dragging ? "shadow-lg border-blue-500" : "shadow border-border hover:border-brand-terracotta"} ${t.shape === "CIRCLE" ? "rounded-full" : t.shape === "OVAL" ? "rounded-2xl" : ""}`}>
-                    <div className="text-center pointer-events-none">
-                      <div>{t.label}</div>
-                      <div className="text-xs text-muted-foreground">{t.capacityMin}-{t.capacityMax}</div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+        {layout && (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className={cn("inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium", saveIndicator.cls)}>
+              {saveIndicator.node}
+            </span>
+            <button
+              onClick={() => void save()}
+              disabled={saveState !== "dirty" && saveState !== "conflict"}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-terracotta px-4 text-sm font-semibold text-cream transition-colors hover:bg-brand-terracotta-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Save className="h-4 w-4" /> Сохранить (v{layout.layoutVersion})
+            </button>
           </div>
-        ) : !loading && !error && <div className="text-center py-12 text-muted-foreground">Введите ID ресторана и нажмите Загрузить</div>}
+        )}
       </div>
-    </main>
+
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <label className="text-sm font-medium text-muted-foreground">Ресторан</label>
+        <select
+          value={restaurantId}
+          onChange={(e) => {
+            setRestaurantId(e.target.value);
+            setLayout(null);
+          }}
+          className={cn(inputClass, "min-w-[260px] flex-1 sm:flex-none")}
+        >
+          <option value="">Выберите ресторан...</option>
+          {restaurants.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+              {r.district ? ` · ${r.district}` : ""}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {selectedName && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Редактируете: <span className="font-medium text-espresso">{selectedName}</span>
+        </p>
+      )}
+
+      {error && (
+        <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="mt-6 h-[480px] animate-pulse rounded-2xl border border-border/60 bg-card" />
+      ) : layout ? (
+        <div className="mt-6 rounded-2xl border border-border/70 bg-card p-4 shadow-soft">
+          <div
+            className="relative h-[480px] w-full overflow-hidden rounded-xl border border-border bg-[radial-gradient(circle_at_50%_0%,hsl(38_40%_92%),hsl(36_35%_86%))]"
+            style={{
+              backgroundImage:
+                "linear-gradient(rgba(0,0,0,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.04) 1px, transparent 1px)",
+              backgroundSize: "40px 40px",
+            }}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+          >
+            {layout.tables.map((t) => {
+              const dragging = dragId === t.id;
+              return (
+                <div
+                  key={t.id}
+                  onPointerDown={onPointerDown(t)}
+                  style={{
+                    position: "absolute",
+                    left: t.x,
+                    top: t.y,
+                    width: t.width,
+                    height: t.height,
+                    transform: `rotate(${t.rotation}deg)`,
+                    cursor: dragging ? "grabbing" : "grab",
+                    touchAction: "none",
+                    zIndex: dragging ? 20 : 1,
+                  }}
+                  className={cn(
+                    "flex flex-col items-center justify-center border-2 select-none transition-shadow",
+                    shapeClass(t.shape),
+                    dragging
+                      ? "border-brand-terracotta bg-brand-terracotta/40 text-cream shadow-soft-lg"
+                      : "border-brand-gold/70 bg-card shadow-md hover:border-brand-terracotta hover:shadow-soft"
+                  )}
+                >
+                  <span className="pointer-events-none px-1 text-center font-serif text-xs font-semibold leading-tight">
+                    {t.label}
+                  </span>
+                  <span className="pointer-events-none text-[10px] font-medium opacity-80">
+                    {t.capacityMin}-{t.capacityMax} мест
+                  </span>
+                </div>
+              );
+            })}
+            {layout.tables.length === 0 && (
+              <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
+                <div>
+                  <MapIcon className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground">В этом зале пока нет столиков</p>
+                </div>
+              </div>
+            )}
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">Перетащите столик, чтобы переместить его по залу</p>
+        </div>
+      ) : !error ? (
+        <div className="mt-6 grid place-items-center rounded-2xl border border-dashed border-border py-20 text-center">
+          <MapIcon className="mb-3 h-8 w-8 text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">Выберите ресторан из списка, чтобы открыть планировку</p>
+        </div>
+      ) : null}
+    </AdminShell>
   );
 }
