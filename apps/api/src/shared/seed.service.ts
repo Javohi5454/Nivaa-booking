@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
+import { seedRestaurantCatalog } from "./demo-catalog";
 
 @Injectable()
 export class SeedService {
@@ -19,8 +20,15 @@ export class SeedService {
         }
       });
 
-      const user = await tx.user.create({
-        data: {
+      const user = await tx.user.upsert({
+        where: {
+          tenantId_email: { tenantId: tenant.id, email: "owner@demo.com" }
+        },
+        update: {
+          firstName: "Demo",
+          status: "ACTIVE"
+        },
+        create: {
           tenantId: tenant.id,
           email: "owner@demo.com",
           firstName: "Demo",
@@ -40,7 +48,9 @@ export class SeedService {
         }
       });
 
-      return { tenantId: tenant.id, userId: user.id };
+      const catalog = await seedRestaurantCatalog(tx, tenant.id);
+
+      return { tenantId: tenant.id, userId: user.id, catalog };
     });
     this.logger.log("Seeding completed");
   }

@@ -7,10 +7,11 @@ import { BookingsService } from "./bookings.service";
 function createMockTx() {
   return {
     bookingHold: { findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
-    booking: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+    booking: { findFirst: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
     restaurant: { findUnique: jest.fn() },
     restaurantTable: { findMany: jest.fn() },
-    bookingTable: { findMany: jest.fn(), create: jest.fn(), updateMany: jest.fn(), deleteMany: jest.fn() }
+    bookingTable: { findMany: jest.fn(), create: jest.fn(), updateMany: jest.fn(), deleteMany: jest.fn() },
+    customer: { findFirst: jest.fn(), create: jest.fn() }
   };
 }
 
@@ -97,7 +98,7 @@ describe("BookingsService", () => {
     });
 
     it("should return existing hold on repeated idempotencyKey", async () => {
-      const h = { id: "hold-1", status: "ACTIVE", expiresAt: new Date(Date.now() + 300000), tenantId };
+      const h = { id: "hold-1", status: "ACTIVE", expiresAt: new Date(Date.now() + 300000), tenantId, tables: [{ tableId: "table-1" }] };
       mockTx.restaurant.findUnique.mockResolvedValue(mockRestaurant);
       mockTx.bookingHold.findFirst.mockResolvedValue(h);
       const result = await service.createHold(dto, "same-key");
@@ -116,6 +117,30 @@ describe("BookingsService", () => {
       expect(result.id).toBe("hold-new");
     });
 
+    it("should use selected table and duration when provided", async () => {
+      mockTx.bookingHold.findFirst.mockResolvedValue(null);
+      mockTx.restaurant.findUnique.mockResolvedValue(mockRestaurant);
+      mockTx.restaurantTable.findMany.mockResolvedValue([mockTable]);
+      mockTx.bookingTable.findMany.mockResolvedValue([]);
+      mockTx.bookingHold.create.mockResolvedValue({ id: "hold-new", status: "ACTIVE", expiresAt: new Date(Date.now() + 300000) });
+      await service.createHold({ ...dto, tableId: "table-1", durationMinutes: 90 }, "new-key");
+
+      expect(mockTx.restaurantTable.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: "table-1" })
+        })
+      );
+      expect(mockTx.bookingHold.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            endsAt: expect.any(Date)
+          })
+        })
+      );
+      const createArg = mockTx.bookingHold.create.mock.calls[0][0];
+      expect(createArg.data.endsAt.getTime() - createArg.data.startsAt.getTime()).toBe(90 * 60 * 1000);
+    });
+
     it("should throw ConflictException when no tables available", async () => {
       mockTx.bookingHold.findFirst.mockResolvedValue(null);
       mockTx.restaurant.findUnique.mockResolvedValue(mockRestaurant);
@@ -130,7 +155,16 @@ describe("BookingsService", () => {
 
     it("should confirm a valid hold", async () => {
       mockTx.bookingHold.findUnique.mockResolvedValue(activeHold);
-      mockTx.booking.create.mockResolvedValue({ id: "book-1", bookingNumber: "BK-HOLD-1", status: "CONFIRMED", startsAt: activeHold.startsAt, qrToken: "qr-1", cancelToken: "cancel-1" });
+      mockTx.booking.create.mockResolvedValue({
+        id: "book-1",
+        bookingNumber: "BK-HOLD-1",
+        status: "CONFIRMED",
+        startsAt: activeHold.startsAt,
+        endsAt: activeHold.endsAt,
+        partySize: activeHold.partySize,
+        qrToken: "qr-1",
+        cancelToken: "cancel-1"
+      });
       const result = await service.confirm({ holdId: "hold-1" });
       expect(result.id).toBe("book-1");
       expect(mockTx.bookingHold.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "CONSUMED" } }));
@@ -144,6 +178,68 @@ describe("BookingsService", () => {
     it("should throw BadRequestException when hold expired", async () => {
       mockTx.bookingHold.findUnique.mockResolvedValue({ ...activeHold, expiresAt: new Date(Date.now() - 1000) });
       await expect(service.confirm({ holdId: "hold-1" })).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe("listByPhone", () => {
+    it("should return bookings grouped by upcoming and past", async () => {
+      const upcomingStart = new Date(Date.now() + 3600000);
+      const pastStart = new Date(Date.now() - 3600000);
+      mockTx.booking.findMany.mockResolvedValue([
+        {
+          id: "book-upcoming",
+          bookingNumber: "BK-UP",
+          status: "CONFIRMED",
+          startsAt: upcomingStart,
+          endsAt: new Date(upcomingStart.getTime() + 7200000),
+          partySize: 2,
+          cancelToken: "cancel-up",
+          restaurant: { id: "rest-1", name: "Demo", slug: "demo", district: "Yunusabad", city: "Tashkent" },
+          tables: [{ table: { id: "table-1", label: "Стол 1" } }]
+        },
+        {
+          id: "book-past",
+          bookingNumber: "BK-PAST",
+          status: "COMPLETED",
+          startsAt: pastStart,
+          endsAt: new Date(pastStart.getTime() + 7200000),
+          partySize: 2,
+          cancelToken: "cancel-past",
+          restaurant: { id: "rest-1", name: "Demo", slug: "demo", district: "Yunusabad", city: "Tashkent" },
+          tables: []
+        }
+      ]);
+
+      const result = await service.listByPhone("+998901234567");
+      expect(result.upcoming).toHaveLength(1);
+      expect(result.past).toHaveLength(1);
+      expect(result.upcoming[0].cancelToken).toBe("cancel-up");
+    });
+  });
+
+  describe("guestCancel", () => {
+    const futureBooking = {
+      id: "book-1",
+      tenantId,
+      status: "CONFIRMED",
+      startsAt: new Date(Date.now() + 3600000)
+    };
+
+    it("should cancel a future confirmed guest booking by phone and cancelToken", async () => {
+      mockTx.booking.findFirst.mockResolvedValue(futureBooking);
+      const result = await service.guestCancel("book-1", { phone: "+998901234567", cancelToken: "token-1" });
+      expect(result.success).toBe(true);
+      expect(mockTx.booking.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "CANCELLED", cancelledAt: expect.any(Date) } }));
+    });
+
+    it("should throw NotFoundException when phone or token do not match", async () => {
+      mockTx.booking.findFirst.mockResolvedValue(null);
+      await expect(service.guestCancel("book-1", { phone: "+998901234567", cancelToken: "wrong" })).rejects.toThrow(NotFoundException);
+    });
+
+    it("should throw BadRequestException for past booking", async () => {
+      mockTx.booking.findFirst.mockResolvedValue({ ...futureBooking, startsAt: new Date(Date.now() - 1000) });
+      await expect(service.guestCancel("book-1", { phone: "+998901234567", cancelToken: "token-1" })).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -168,4 +264,3 @@ describe("BookingsService", () => {
     });
   });
 });
-

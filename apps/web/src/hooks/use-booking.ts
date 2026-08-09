@@ -17,6 +17,9 @@ export interface HoldInput {
   restaurantId: string;
   partySize: number;
   startsAt: string;
+  timezone?: string;
+  durationMinutes?: number;
+  tableId?: string;
   comment?: string;
   firstName?: string;
   lastName?: string;

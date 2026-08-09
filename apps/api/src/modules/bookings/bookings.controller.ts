@@ -12,7 +12,7 @@ import {
   BadRequestException
 } from "@nestjs/common";
 import { BookingsService } from "./bookings.service";
-import { CreateHoldDto, ConfirmBookingDto, CancelBookingDto, AvailabilityQueryDto } from "./dto";
+import { CreateHoldDto, ConfirmBookingDto, CancelBookingDto, AvailabilityQueryDto, GuestCancelBookingDto } from "./dto";
 import { AuthGuard, AuthUser } from "../../shared/auth.guard";
 import type { Request as ExpressRequest } from "express";
 
@@ -36,6 +36,19 @@ export class BookingsController {
   @Post("confirm")
   confirm(@Body() dto: ConfirmBookingDto) {
     return this.bookings.confirm(dto);
+  }
+
+  @Get()
+  listByPhone(@Query("phone") phone?: string) {
+    if (!phone) {
+      throw new BadRequestException("Missing phone query");
+    }
+    return this.bookings.listByPhone(phone);
+  }
+
+  @Post(":id/cancel")
+  guestCancel(@Param("id") id: string, @Body() dto: GuestCancelBookingDto) {
+    return this.bookings.guestCancel(id, dto);
   }
 
   @Delete(":id")

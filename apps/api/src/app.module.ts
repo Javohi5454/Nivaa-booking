@@ -14,6 +14,7 @@ import { PaymentsController } from "./modules/payments/payments.controller";
 import { PaymentsService } from "./modules/payments/payments.service";
 import { QueueController } from "./modules/queue/queue.controller";
 import { QueueService } from "./modules/queue/queue.service";
+import { CuisinesController } from "./modules/restaurants/cuisines.controller";
 import { RestaurantsController } from "./modules/restaurants/restaurants.controller";
 import { RestaurantsService } from "./modules/restaurants/restaurants.service";
 import { TablesController } from "./modules/tables/tables.controller";
@@ -30,6 +31,7 @@ import { SeedService } from "./shared/seed.service";
   controllers: [
     HealthController,
     AuthController,
+    CuisinesController,
     RestaurantsController,
     BookingsController,
     TablesController,
@@ -53,4 +55,3 @@ import { SeedService } from "./shared/seed.service";
   ]
 })
 export class AppModule {}
-

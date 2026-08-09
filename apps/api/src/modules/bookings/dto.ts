@@ -1,3 +1,4 @@
+import { Type } from "class-transformer";
 import { IsInt, IsOptional, IsString, Min } from "class-validator";
 
 export class CreateHoldDto {
@@ -10,6 +11,20 @@ export class CreateHoldDto {
 
   @IsString()
   startsAt!: string;
+
+  @IsOptional()
+  @IsString()
+  timezone?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(30)
+  durationMinutes?: number;
+
+  @IsOptional()
+  @IsString()
+  tableId?: string;
 
   @IsOptional()
   @IsString()
@@ -51,6 +66,18 @@ export class CancelBookingDto {
   reason?: string;
 }
 
+export class GuestCancelBookingDto {
+  @IsString()
+  phone!: string;
+
+  @IsString()
+  cancelToken!: string;
+
+  @IsOptional()
+  @IsString()
+  reason?: string;
+}
+
 export class AvailabilityQueryDto {
   @IsString()
   date!: string;
@@ -58,7 +85,18 @@ export class AvailabilityQueryDto {
   @IsString()
   time!: string;
 
+  @IsOptional()
+  @IsString()
+  timezone?: string;
+
+  @IsOptional()
+  @Type(() => Number)
   @IsInt()
+  @Min(30)
+  durationMinutes?: number;
+
+  @IsInt()
+  @Type(() => Number)
   @Min(1)
   partySize!: number;
 }

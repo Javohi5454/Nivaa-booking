@@ -104,6 +104,21 @@ paths:
                   $ref: '#/components/schemas/Restaurant'
         '400':
           $ref: '#/components/responses/BadRequest'
+  /cuisines:
+    get:
+      operationId: listCuisines
+      tags: [Restaurants]
+      summary: List public cuisine categories
+      security: []
+      responses:
+        '200':
+          description: Cuisine categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Cuisine'
   /restaurants/{restaurantId}/availability:
     get:
       operationId: checkAvailability
@@ -124,6 +139,12 @@ paths:
           name: partySize
           required: true
           schema: { type: integer, minimum: 1 }
+        - in: query
+          name: timezone
+          schema: { type: string, example: Asia/Tashkent }
+        - in: query
+          name: durationMinutes
+          schema: { type: integer, minimum: 30, default: 120 }
       responses:
         '200':
           description: Availability result
@@ -203,6 +224,56 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+  /bookings:
+    get:
+      operationId: listBookingsByPhone
+      tags: [Bookings]
+      summary: List guest bookings by phone
+      security: []
+      parameters:
+        - in: query
+          name: phone
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Guest bookings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestBookingsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /bookings/{bookingId}/cancel:
+    post:
+      operationId: guestCancelBooking
+      tags: [Bookings]
+      summary: Cancel guest booking with phone and cancelToken
+      security: []
+      parameters:
+        - in: path
+          name: bookingId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestCancelBookingRequest'
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /bookings/{bookingId}:
     delete:
       operationId: cancelBooking
@@ -432,6 +503,15 @@ components:
         district: { type: string }
         city: { type: string }
         averageCheck: { type: integer }
+        cuisines:
+          type: array
+          items: { type: string }
+    Cuisine:
+      type: object
+      required: [slug, name]
+      properties:
+        slug: { type: string }
+        name: { type: string }
     AvailabilityResponse:
       type: object
       required: [available, alternatives]
@@ -456,7 +536,13 @@ components:
         restaurantId: { type: string, format: uuid }
         partySize: { type: integer, minimum: 1 }
         startsAt: { type: string, format: date-time }
+        timezone: { type: string, example: Asia/Tashkent }
+        durationMinutes: { type: integer, minimum: 30, default: 120 }
+        tableId: { type: string, format: uuid }
         customerId: { type: string, format: uuid }
+        firstName: { type: string }
+        lastName: { type: string }
+        phone: { type: string }
         comment: { type: string }
         specialRequests: { type: string }
     BookingHold:
@@ -466,6 +552,7 @@ components:
         status: { type: string, enum: [ACTIVE, CONSUMED, EXPIRED, CANCELLED] }
         expiresAt: { type: string, format: date-time }
         depositRequired: { type: boolean }
+        tableId: { type: string, format: uuid, nullable: true }
     ConfirmBookingRequest:
       type: object
       required: [holdId]
@@ -480,8 +567,56 @@ components:
         qrToken: { type: string }
         status: { type: string }
         startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        partySize: { type: integer }
+        cancelToken: { type: string }
         cancelUrl: { type: string, format: uri }
         calendarUrl: { type: string, format: uri }
+    GuestBooking:
+      type: object
+      required: [id, bookingNumber, status, startsAt, endsAt, partySize, cancelToken, restaurant]
+      properties:
+        id: { type: string, format: uuid }
+        bookingNumber: { type: string }
+        status: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        partySize: { type: integer }
+        cancelToken: { type: string }
+        restaurant:
+          type: object
+          required: [id, name, slug, city]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            slug: { type: string }
+            district: { type: string, nullable: true }
+            city: { type: string }
+        table:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string, format: uuid }
+            label: { type: string }
+    GuestBookingsResponse:
+      type: object
+      required: [phone, upcoming, past]
+      properties:
+        phone: { type: string }
+        upcoming:
+          type: array
+          items: { $ref: '#/components/schemas/GuestBooking' }
+        past:
+          type: array
+          items: { $ref: '#/components/schemas/GuestBooking' }
+        message: { type: string }
+    GuestCancelBookingRequest:
+      type: object
+      required: [phone, cancelToken]
+      properties:
+        phone: { type: string }
+        cancelToken: { type: string }
+        reason: { type: string }
     FloorLayout:
       type: object
       properties:

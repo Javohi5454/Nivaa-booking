@@ -6,6 +6,7 @@ import {
   NotFoundException
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { getBookingDurationMinutes, parseBookingStartsAt } from "../../shared/booking-time";
 import { PrismaService } from "../../shared/prisma.service";
 import { RedisService } from "../../shared/redis.service";
 
@@ -16,15 +17,13 @@ export class BookingsService {
     private readonly redis: RedisService
   ) {}
 
-  async availability(restaurantId: string, query: { date: string; time: string; partySize: number }) {
+  async availability(restaurantId: string, query: { date: string; time: string; partySize: number; timezone?: string; durationMinutes?: number }) {
     if (!query.date || !query.time || !query.partySize) {
       throw new BadRequestException("date, time and partySize are required");
     }
-    const startsAt = new Date(`${query.date}T${query.time}:00.000Z`);
-    if (Number.isNaN(startsAt.getTime())) {
-      throw new BadRequestException("Invalid date or time");
-    }
-    const endsAt = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000);
+    const startsAt = parseBookingStartsAt(`${query.date}T${query.time}:00`, query.timezone);
+    const durationMinutes = getBookingDurationMinutes(query.durationMinutes);
+    const endsAt = new Date(startsAt.getTime() + durationMinutes * 60 * 1000);
 
     const restaurant = await this.prisma.asPlatform((tx) =>
       tx.restaurant.findUnique({ where: { id: restaurantId } })
@@ -75,12 +74,10 @@ export class BookingsService {
     });
   }
 
-  async createHold(dto: { restaurantId: string; partySize: number; startsAt: string; customerId?: string; comment?: string; specialRequests?: string; firstName?: string; lastName?: string; phone?: string }, idempotencyKey: string) {
-    const startsAt = new Date(dto.startsAt);
-    if (Number.isNaN(startsAt.getTime())) {
-      throw new BadRequestException("Invalid startsAt");
-    }
-    const endsAt = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000);
+  async createHold(dto: { restaurantId: string; partySize: number; startsAt: string; timezone?: string; durationMinutes?: number; tableId?: string; customerId?: string; comment?: string; specialRequests?: string; firstName?: string; lastName?: string; phone?: string }, idempotencyKey: string) {
+    const startsAt = parseBookingStartsAt(dto.startsAt, dto.timezone);
+    const durationMinutes = getBookingDurationMinutes(dto.durationMinutes);
+    const endsAt = new Date(startsAt.getTime() + durationMinutes * 60 * 1000);
 
     const restaurant = await this.prisma.asPlatform((tx) =>
       tx.restaurant.findUnique({
@@ -96,7 +93,8 @@ export class BookingsService {
     // Idempotency check: return existing hold if this key was already used
     const existing = await this.prisma.withTenant(tenantId, async (tx) => {
       return tx.bookingHold.findFirst({
-        where: { idempotencyKey, restaurantId: dto.restaurantId }
+        where: { idempotencyKey, restaurantId: dto.restaurantId },
+        include: { tables: true }
       });
     });
     if (existing) {
@@ -105,11 +103,11 @@ export class BookingsService {
         status: existing.status,
         expiresAt: existing.expiresAt.toISOString(),
         depositRequired: false,
-        tableId: null
+        tableId: existing.tables?.[0]?.tableId ?? null
       };
     }
 
-    const lockKey = `hold:${dto.restaurantId}:${dto.startsAt}`;
+    const lockKey = `hold:${dto.restaurantId}:${startsAt.toISOString()}:${dto.tableId ?? "auto"}`;
     const lock = await this.redis.lock(lockKey, 5000);
     if (!lock) {
       throw new ConflictException("Too many concurrent requests, try again");
@@ -119,7 +117,8 @@ export class BookingsService {
       return this.prisma.withTenant(tenantId, async (tx) => {
         // Double-check inside lock to handle race with idempotency
         const doubleCheck = await tx.bookingHold.findFirst({
-          where: { idempotencyKey, restaurantId: dto.restaurantId }
+          where: { idempotencyKey, restaurantId: dto.restaurantId },
+          include: { tables: true }
         });
         if (doubleCheck) {
           return {
@@ -127,7 +126,7 @@ export class BookingsService {
             status: doubleCheck.status,
             expiresAt: doubleCheck.expiresAt.toISOString(),
             depositRequired: false,
-            tableId: null
+            tableId: doubleCheck.tables?.[0]?.tableId ?? null
           };
         }
 
@@ -140,10 +139,15 @@ export class BookingsService {
           where: {
             restaurantId: dto.restaurantId,
             status: { not: "UNAVAILABLE" },
-            capacityMax: { gte: dto.partySize }
+            capacityMax: { gte: dto.partySize },
+            id: dto.tableId
           },
           orderBy: [{ capacityMax: "asc" }, { label: "asc" }]
         });
+
+        if (dto.tableId && tables.length === 0) {
+          throw new BadRequestException("Selected table is not available for this party size");
+        }
 
         const busy = await tx.bookingTable.findMany({
           where: {
@@ -284,10 +288,130 @@ export class BookingsService {
         bookingNumber,
         status: booking.status,
         startsAt: booking.startsAt.toISOString(),
+        endsAt: booking.endsAt.toISOString(),
+        partySize: booking.partySize,
+        cancelToken,
         qrToken,
         cancelUrl: `/bookings/${booking.id}/cancel`,
         calendarUrl: `data:text/calendar,BOOKING:${booking.id}`
       };
+    });
+  }
+
+  async listByPhone(phoneInput: string) {
+    const phone = phoneInput.trim();
+    if (!phone) {
+      throw new BadRequestException("phone is required");
+    }
+
+    const bookings = await this.prisma.asPlatform((tx) =>
+      tx.booking.findMany({
+        where: {
+          customer: { phone }
+        },
+        include: {
+          restaurant: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              district: true,
+              city: true
+            }
+          },
+          tables: {
+            include: {
+              table: {
+                select: {
+                  id: true,
+                  label: true
+                }
+              }
+            }
+          }
+        },
+        orderBy: { startsAt: "desc" }
+      })
+    );
+
+    const now = new Date();
+    const items = bookings.map((booking) => ({
+      id: booking.id,
+      bookingNumber: booking.bookingNumber,
+      status: booking.status,
+      startsAt: booking.startsAt.toISOString(),
+      endsAt: booking.endsAt.toISOString(),
+      partySize: booking.partySize,
+      cancelToken: booking.cancelToken,
+      restaurant: booking.restaurant,
+      table: booking.tables[0]?.table
+        ? {
+            id: booking.tables[0].table.id,
+            label: booking.tables[0].table.label
+          }
+        : null
+    }));
+
+    return {
+      phone,
+      upcoming: items.filter((booking) => new Date(booking.startsAt) >= now && booking.status !== "CANCELLED"),
+      past: items.filter((booking) => new Date(booking.startsAt) < now || booking.status === "CANCELLED"),
+      message: items.length === 0 ? "Броней на этот номер не найдено" : undefined
+    };
+  }
+
+  async guestCancel(bookingId: string, dto: { phone: string; cancelToken: string; reason?: string }) {
+    const phone = dto.phone.trim();
+    const cancelToken = dto.cancelToken.trim();
+    if (!phone || !cancelToken) {
+      throw new BadRequestException("phone and cancelToken are required");
+    }
+
+    const bookingRef = await this.prisma.asPlatform((tx) =>
+      tx.booking.findFirst({
+        where: {
+          id: bookingId,
+          cancelToken,
+          customer: { phone }
+        },
+        select: {
+          id: true,
+          tenantId: true,
+          status: true,
+          startsAt: true
+        }
+      })
+    );
+    if (!bookingRef) {
+      throw new NotFoundException("Booking not found");
+    }
+
+    return this.prisma.withTenant(bookingRef.tenantId, async (tx) => {
+      const booking = await tx.booking.findFirst({
+        where: {
+          id: bookingId,
+          cancelToken,
+          customer: { phone }
+        }
+      });
+      if (!booking) {
+        throw new NotFoundException("Booking not found");
+      }
+      if (booking.status !== "CONFIRMED" || booking.startsAt <= new Date()) {
+        throw new BadRequestException("Booking cannot be cancelled");
+      }
+
+      await tx.bookingTable.deleteMany({ where: { bookingId } });
+
+      await tx.booking.update({
+        where: { id: bookingId },
+        data: {
+          status: "CANCELLED",
+          cancelledAt: new Date()
+        }
+      });
+
+      return { success: true };
     });
   }
 

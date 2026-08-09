@@ -1,9 +1,22 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { getBookingDurationMinutes, parseBookingStartsAt } from "../../shared/booking-time";
 import { PrismaService } from "../../shared/prisma.service";
 
 @Injectable()
 export class RestaurantsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async cuisines() {
+    return this.prisma.asPlatform((tx) =>
+      tx.cuisine.findMany({
+        select: {
+          slug: true,
+          name: true
+        },
+        orderBy: { name: "asc" }
+      })
+    );
+  }
 
   async search(filters: {
     city?: string;
@@ -39,11 +52,11 @@ export class RestaurantsService {
     }));
   }
 
-  async availability(restaurantId: string, date: string, time: string, partySize: number) {
+  async availability(restaurantId: string, date: string, time: string, partySize: number, timezone?: string, durationMinutes?: number) {
     if (!date || !time || !partySize) throw new BadRequestException("date, time and partySize are required");
-    const startsAt = new Date(`${date}T${time}:00.000Z`);
-    if (Number.isNaN(startsAt.getTime())) throw new BadRequestException("Invalid date or time");
-    const endsAt = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000);
+    const startsAt = parseBookingStartsAt(`${date}T${time}:00`, timezone);
+    const bookingDurationMinutes = getBookingDurationMinutes(durationMinutes);
+    const endsAt = new Date(startsAt.getTime() + bookingDurationMinutes * 60 * 1000);
 
     const restaurant = await this.prisma.asPlatform((tx) =>
       tx.restaurant.findUnique({ where: { id: restaurantId } })

@@ -29,9 +29,18 @@ export class RestaurantsController {
     @Param("restaurantId") restaurantId: string,
     @Query("date") date: string,
     @Query("time") time: string,
-    @Query("partySize") partySize: number
+    @Query("partySize") partySize: number,
+    @Query("timezone") timezone?: string,
+    @Query("durationMinutes") durationMinutes?: string
   ) {
-    return this.restaurants.availability(restaurantId, date, time, partySize);
+    return this.restaurants.availability(
+      restaurantId,
+      date,
+      time,
+      Number(partySize),
+      timezone,
+      durationMinutes ? Number(durationMinutes) : undefined
+    );
   }
 
   /** Public floor-plan geometry + real-time table status for guests. */
@@ -40,4 +49,3 @@ export class RestaurantsController {
     return this.tables.getLayout(restaurantId);
   }
 }
-
