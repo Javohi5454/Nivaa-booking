@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { CalendarCheck2, Phone, Search, Trash2 } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import type { GuestBooking, GuestBookingsResponse } from "@/lib/api/types";
