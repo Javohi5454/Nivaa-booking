@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import { setTokens } from "@/lib/auth";
 import { BrandMark } from "@/src/components/site/BrandMark";
@@ -14,6 +15,8 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [shake, setShake] = useState(0);
+  const reduce = useReducedMotion();
 
   const login = async () => {
     setLoading(true);
@@ -26,15 +29,24 @@ export default function AdminLoginPage() {
       setTokens(res.accessToken, res.refreshToken);
       window.location.href = "/admin/dashboard";
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Не удалось войти. Проверьте данные.");
+      const unauthorized = err instanceof ApiError && err.status === 401;
+      setError(
+        err instanceof ApiError && err.status !== 401 && err.message
+          ? err.message
+          : "Неверный email или пароль — проверьте данные или обратитесь к администратору."
+      );
+      if (unauthorized) setError("Неверный email или пароль — проверьте данные или обратитесь к администратору.");
+      setShake((s) => s + 1);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b border-border/60 bg-card/80">
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-background">
+      <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-brand-terracotta/20 blur-3xl" />
+      <div className="pointer-events-none absolute -left-28 bottom-0 h-80 w-80 rounded-full bg-brand-gold/20 blur-3xl" />
+      <header className="relative z-10 border-b border-border/60 bg-card/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <BrandMark />
           <Link
@@ -45,8 +57,18 @@ export default function AdminLoginPage() {
           </Link>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-md flex-1 items-center px-4 py-12">
-        <div className="w-full rounded-2xl border border-border/70 bg-card p-8 shadow-soft">
+      <main className="relative z-10 mx-auto flex w-full max-w-md flex-1 items-center px-4 py-12">
+        <motion.div
+          initial={reduce ? false : { opacity: 0, y: 16 }}
+          animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+          transition={reduce ? { duration: 0.15 } : { duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+          className="w-full"
+        >
+          <motion.div
+            animate={reduce || shake === 0 ? undefined : { x: [0, -6, 6, -4, 4, 0] }}
+            transition={{ duration: 0.3 }}
+            className="w-full rounded-2xl border border-border/70 bg-card p-8 shadow-soft"
+          >
           <h1 className="font-serif text-[25px] font-semibold leading-[1.2] text-espresso">
             Вход в панель
           </h1>
@@ -78,6 +100,7 @@ export default function AdminLoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
+                enterKeyHint="next"
                 className={inputClass}
                 placeholder="admin@demo.nivaa.local"
               />
@@ -92,6 +115,7 @@ export default function AdminLoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
+                enterKeyHint="go"
                 className={inputClass}
                 placeholder="••••••••"
               />
@@ -104,7 +128,8 @@ export default function AdminLoginPage() {
               {loading ? "Входим..." : "Войти"}
             </button>
           </form>
-        </div>
+          </motion.div>
+        </motion.div>
       </main>
     </div>
   );

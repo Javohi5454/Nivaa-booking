@@ -44,6 +44,7 @@ function shapeClass(shape: TableItem["shape"]): string {
 export default function FloorPlanPage() {
   const [layout, setLayout] = useState<LayoutData | null>(null);
   const [restaurantId, setRestaurantId] = useState("");
+  const [restaurantFilter, setRestaurantFilter] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [saveState, setSaveState] = useState<SaveState>("saved");
@@ -84,6 +85,16 @@ export default function FloorPlanPage() {
     () => restaurants.find((r) => r.id === restaurantId)?.name ?? "",
     [restaurants, restaurantId]
   );
+
+  const filteredRestaurants = useMemo(() => {
+    const q = restaurantFilter.trim().toLowerCase();
+    if (!q) return restaurants;
+    return restaurants.filter(
+      (r) =>
+        r.name?.toLowerCase().includes(q) ||
+        r.district?.toLowerCase().includes(q)
+    );
+  }, [restaurants, restaurantFilter]);
 
   const onPointerDown = (t: TableItem) => (e: React.PointerEvent) => {
     if (!layout) return;
@@ -171,31 +182,46 @@ export default function FloorPlanPage() {
         )}
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <label className="text-sm font-medium text-muted-foreground">Ресторан</label>
-        <select
-          value={restaurantId}
-          onChange={(e) => {
-            setRestaurantId(e.target.value);
-            setLayout(null);
-          }}
-          className={cn(inputClass, "min-w-[260px] flex-1 sm:flex-none")}
-        >
-          <option value="">Выберите ресторан...</option>
-          {restaurants.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-              {r.district ? ` · ${r.district}` : ""}
-            </option>
-          ))}
-        </select>
+      <div className="mt-6 flex flex-wrap items-end gap-3">
+        <div className="flex-1 sm:flex-none">
+          <label className="mb-1 block text-sm font-medium text-muted-foreground">
+            Поиск ресторана
+          </label>
+          <input
+            value={restaurantFilter}
+            onChange={(e) => setRestaurantFilter(e.target.value)}
+            placeholder="Поиск по названию или району..."
+            aria-label="Поиск ресторана"
+            className={cn(inputClass, "w-full sm:w-64")}
+          />
+        </div>
+        <div className="flex-1 sm:flex-none">
+          <label className="mb-1 block text-sm font-medium text-muted-foreground">
+            Ресторан
+          </label>
+          <select
+            value={restaurantId}
+            onChange={(e) => {
+              setRestaurantId(e.target.value);
+              setLayout(null);
+            }}
+            className={cn(inputClass, "min-w-[260px] w-full sm:w-auto")}
+          >
+            <option value="">Выберите ресторан...</option>
+            {filteredRestaurants.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+                {r.district ? ` · ${r.district}` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+        {restaurantId && (
+          <span className="text-sm text-muted-foreground">
+            Редактируете: <span className="font-medium text-espresso">{selectedName}</span>
+          </span>
+        )}
       </div>
-
-      {selectedName && (
-        <p className="mt-3 text-sm text-muted-foreground">
-          Редактируете: <span className="font-medium text-espresso">{selectedName}</span>
-        </p>
-      )}
 
       {error && (
         <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
