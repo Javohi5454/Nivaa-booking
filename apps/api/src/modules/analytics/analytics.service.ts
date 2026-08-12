@@ -50,8 +50,9 @@ export class AnalyticsService {
 
       const tables = await tx.restaurantTable.findMany({
         where: { restaurant: { tenantId } },
-        select: { id: true }
+        select: { id: true, label: true }
       });
+      const labelByTableId = new Map(tables.map((t) => [t.id, t.label]));
 
       const reservationCounts = await tx.bookingTable.groupBy({
         by: ["tableId"],
@@ -66,15 +67,37 @@ export class AnalyticsService {
 
       const heatMap = reservationCounts.map((item) => ({
         tableId: item.tableId,
+        label: labelByTableId.get(item.tableId) ?? item.tableId.slice(0, 6),
         bookingCount: item._count.tableId
       }));
+
+      // Daily booking series over the selected window (for the dynamics chart).
+      const rangeBookings = await tx.booking.findMany({
+        where: {
+          createdAt: { gte: fromDate, lte: toDate },
+          status: { not: "CANCELLED" }
+        },
+        select: { createdAt: true }
+      });
+      const dayCounts = new Map<string, number>();
+      for (const b of rangeBookings) {
+        const d = new Date(b.createdAt);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+          d.getDate()
+        ).padStart(2, "0")}`;
+        dayCounts.set(key, (dayCounts.get(key) ?? 0) + 1);
+      }
+      const series = Array.from(dayCounts.entries())
+        .map(([date, count]) => ({ date, count }))
+        .sort((a, b) => a.date.localeCompare(b.date));
 
       return {
         bookingsToday,
         cancellationsToday,
         occupancyRate: totalBookings > 0 ? Math.round((bookingsToday / Math.max(1, tables.length)) * 100) : 0,
         averageCheck: avgCheck._avg.partySize ? Math.round(avgCheck._avg.partySize) : 0,
-        heatMap
+        heatMap,
+        series
       };
     });
   }

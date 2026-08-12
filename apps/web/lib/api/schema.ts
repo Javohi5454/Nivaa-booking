@@ -463,7 +463,13 @@ export interface components {
             heatMap?: {
                 /** Format: uuid */
                 tableId?: string;
+                label?: string;
                 bookingCount?: number;
+            }[];
+            series?: {
+                /** @example "2026-08-09" */
+                date?: string;
+                count?: number;
             }[];
         };
         RecommendationRequest: {
