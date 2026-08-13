@@ -7,6 +7,8 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   ClipboardList,
+  Flame,
+  Gauge,
   Map as MapIcon,
   MenuSquare,
   Search,
@@ -42,6 +44,22 @@ interface OwnerBookingsResponse {
   restaurant: { id: string; name: string };
   range: { from: string; to: string };
   bookings: OwnerBooking[];
+}
+
+interface OwnerLoadSlot {
+  label: string;
+  startsAt: string;
+  occupiedTables: number;
+  bookingCount: number;
+  occupancyRate: number;
+}
+
+interface OwnerLoadResponse {
+  restaurant: { id: string; name: string };
+  date: string;
+  tableCount: number;
+  peak: OwnerLoadSlot;
+  slots: OwnerLoadSlot[];
 }
 
 interface OwnerFloorPlanResponse {
@@ -148,6 +166,15 @@ export default function OwnerPage() {
     enabled: Boolean(meQuery.data) && activeSection === "floor",
   });
 
+  const loadQuery = useQuery({
+    queryKey: ["owner", "load", date],
+    queryFn: () =>
+      apiFetch<OwnerLoadResponse>("/owner/load", {
+        params: { date },
+      }),
+    enabled: Boolean(meQuery.data) && activeSection === "load",
+  });
+
   const statusMutation = useMutation({
     mutationFn: ({ bookingId, nextStatus }: { bookingId: string; nextStatus: "SEATED" | "NO_SHOW" }) =>
       apiFetch<OwnerBooking>(`/owner/bookings/${bookingId}/status`, {
@@ -194,6 +221,14 @@ export default function OwnerPage() {
           data={floorPlanQuery.data}
           loading={floorPlanQuery.isLoading}
           error={floorPlanQuery.error}
+        />
+      ) : activeSection === "load" ? (
+        <LoadSection
+          date={date}
+          onDateChange={setDate}
+          data={loadQuery.data}
+          loading={loadQuery.isLoading}
+          error={loadQuery.error}
         />
       ) : (
         <ReservedSection section={activeSection} />
@@ -324,6 +359,139 @@ function FloorPlanSection({
           )}
         </aside>
       </div>
+    </div>
+  );
+}
+
+function LoadSection({
+  date,
+  onDateChange,
+  data,
+  loading,
+  error,
+}: {
+  date: string;
+  onDateChange: (value: string) => void;
+  data?: OwnerLoadResponse;
+  loading: boolean;
+  error: Error | null;
+}) {
+  const maxRate = data ? Math.max(...data.slots.map((slot) => slot.occupancyRate), 1) : 1;
+  const avgRate =
+    data && data.slots.length > 0
+      ? Math.round(data.slots.reduce((sum, slot) => sum + slot.occupancyRate, 0) / data.slots.length)
+      : 0;
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full bg-brand-mauve px-3 py-1 text-xs font-semibold uppercase text-brand-plum">
+            <BarChart3 className="h-3.5 w-3.5" /> Загрузка
+          </div>
+          <h1 className="mt-3 font-serif text-[31px] font-semibold leading-[1.1] text-brand-ink">
+            График загруженности
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Занятость столов по 30-минутным слотам с 10:00 до 23:00.
+          </p>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">Дата</label>
+          <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} className={inputClass} />
+        </div>
+      </div>
+
+      {error && (
+        <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+          {error instanceof ApiError ? error.message : "Не удалось загрузить график загруженности"}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="mt-8 space-y-6">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+            {[0, 1, 2].map((item) => (
+              <div key={item} className="h-28 animate-pulse rounded-2xl border border-border/60 bg-card" />
+            ))}
+          </div>
+          <div className="h-64 animate-pulse rounded-2xl border border-border/60 bg-card" />
+        </div>
+      ) : data && data.slots.length > 0 ? (
+        <>
+          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-3">
+            <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-soft">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Users className="h-4 w-4 text-brand-violet" /> Столов в работе
+              </div>
+              <div className="mt-3 font-serif text-[31px] font-semibold leading-none text-brand-ink">
+                {data.tableCount}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-soft">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Flame className="h-4 w-4 text-brand-copper" /> Пиковый слот
+              </div>
+              <div className="mt-3 font-serif text-[31px] font-semibold leading-none text-brand-ink">
+                {data.peak.label}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">{data.peak.occupancyRate}% занятости</p>
+            </div>
+            <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-soft">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Gauge className="h-4 w-4 text-brand-plum" /> Средняя загрузка
+              </div>
+              <div className="mt-3 font-serif text-[31px] font-semibold leading-none text-brand-ink">
+                {avgRate}%
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-8 rounded-2xl border border-border/70 bg-card p-6 shadow-soft">
+            <div className="flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-brand-copper" />
+              <h2 className="font-serif text-[20px] font-semibold leading-[1.2] text-brand-ink">
+                Занятость по слотам
+              </h2>
+            </div>
+            <div className="mt-6 flex h-56 items-end gap-1">
+              {data.slots.map((slot) => {
+                const height = Math.max((slot.occupancyRate / maxRate) * 100, 2);
+                const isPeak = slot.label === data.peak.label;
+                return (
+                  <div key={slot.startsAt} className="group flex flex-1 flex-col items-center gap-1.5">
+                    <span className="text-[10px] font-medium text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
+                      {slot.occupancyRate}%
+                    </span>
+                    <div
+                      title={`${slot.label} — ${slot.occupiedTables}/${data.tableCount} столов, ${slot.bookingCount} броней`}
+                      className={`w-full rounded-t-md transition-colors ${
+                        isPeak ? "bg-brand-copper" : "bg-brand-copper/40 hover:bg-brand-copper/70"
+                      }`}
+                      style={{ height: `${height}%` }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+              {data.slots
+                .filter((_, index) => index % 2 === 0)
+                .map((slot) => (
+                  <span key={slot.startsAt}>{slot.label}</span>
+                ))}
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="mt-8 grid place-items-center rounded-2xl border border-dashed border-border py-20 text-center">
+          <div className="max-w-sm px-6">
+            <BarChart3 className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+            <p className="font-serif text-[20px] font-semibold text-brand-ink">Нет данных по загрузке</p>
+            <p className="mt-1 text-sm text-muted-foreground">Выберите другую дату.</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
