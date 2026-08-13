@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/commo
 import { BookingStatus } from "@prisma/client";
 import { AuthUser } from "../../shared/auth.guard";
 import { PrismaService } from "../../shared/prisma.service";
-import { OwnerBookingsQueryDto, OwnerFloorPlanQueryDto } from "./dto";
+import { OwnerBookingsQueryDto, OwnerFloorPlanQueryDto, OwnerLoadQueryDto } from "./dto";
 
 type OwnerContext = {
   userId: string;
@@ -210,6 +210,75 @@ export class OwnerService {
             }
           : null
       }))
+    };
+  }
+
+  async load(user: AuthUser, query: OwnerLoadQueryDto) {
+    const ctx = await this.resolveOwnerContext(user);
+    const date = query.date?.trim() || new Date().toISOString().slice(0, 10);
+    const dayStart = new Date(`${date}T00:00:00+05:00`);
+    const dayEnd = new Date(`${date}T23:59:59.999+05:00`);
+    if (Number.isNaN(dayStart.getTime()) || Number.isNaN(dayEnd.getTime())) {
+      throw new ForbiddenException("Invalid date");
+    }
+
+    const [tableCount, bookingLinks] = await this.prisma.withTenant(ctx.tenantId, async (tx) => {
+      const tables = await tx.restaurantTable.count({
+        where: { restaurantId: ctx.restaurantId, status: { not: "UNAVAILABLE" } }
+      });
+      const links = await tx.bookingTable.findMany({
+        where: {
+          table: { restaurantId: ctx.restaurantId },
+          startsAt: { lte: dayEnd },
+          endsAt: { gte: dayStart },
+          booking: { status: { in: ["CONFIRMED", "SEATED"] } }
+        },
+        select: {
+          tableId: true,
+          startsAt: true,
+          endsAt: true,
+          bookingId: true
+        }
+      });
+      return [tables, links] as const;
+    });
+
+    const slots = [];
+    for (let hour = 10; hour <= 23; hour += 1) {
+      for (const minute of [0, 30]) {
+        const startsAt = new Date(`${date}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+05:00`);
+        const endsAt = new Date(startsAt.getTime() + 30 * 60 * 1000);
+        const occupiedTableIds = new Set(
+          bookingLinks
+            .filter((link) => link.startsAt < endsAt && link.endsAt > startsAt)
+            .map((link) => link.tableId)
+        );
+        const bookingIds = new Set(
+          bookingLinks
+            .filter((link) => link.startsAt < endsAt && link.endsAt > startsAt)
+            .map((link) => link.bookingId)
+            .filter(Boolean)
+        );
+
+        slots.push({
+          label: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
+          startsAt: startsAt.toISOString(),
+          occupiedTables: occupiedTableIds.size,
+          bookingCount: bookingIds.size,
+          occupancyRate: tableCount > 0 ? Math.round((occupiedTableIds.size / tableCount) * 100) : 0
+        });
+      }
+    }
+
+    return {
+      restaurant: {
+        id: ctx.restaurantId,
+        name: ctx.restaurantName
+      },
+      date,
+      tableCount,
+      peak: slots.reduce((max, slot) => (slot.occupancyRate > max.occupancyRate ? slot : max), slots[0]),
+      slots
     };
   }
 

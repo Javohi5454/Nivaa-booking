@@ -24,6 +24,12 @@ export class OwnerFloorPlanQueryDto {
   date?: string;
 }
 
+export class OwnerLoadQueryDto {
+  @IsOptional()
+  @IsString()
+  date?: string;
+}
+
 export class UpdateOwnerBookingStatusDto {
   @IsString()
   @IsIn(["SEATED", "NO_SHOW"])
