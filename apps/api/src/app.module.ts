@@ -12,6 +12,8 @@ import { BookingsService } from "./modules/bookings/bookings.service";
 import { HealthController } from "./modules/health/health.controller";
 import { PaymentsController } from "./modules/payments/payments.controller";
 import { PaymentsService } from "./modules/payments/payments.service";
+import { OwnerController } from "./modules/owner/owner.controller";
+import { OwnerService } from "./modules/owner/owner.service";
 import { QueueController } from "./modules/queue/queue.controller";
 import { QueueService } from "./modules/queue/queue.service";
 import { CuisinesController } from "./modules/restaurants/cuisines.controller";
@@ -34,6 +36,7 @@ import { SeedService } from "./shared/seed.service";
     CuisinesController,
     RestaurantsController,
     BookingsController,
+    OwnerController,
     TablesController,
     QueueController,
     PaymentsController,
@@ -47,6 +50,7 @@ import { SeedService } from "./shared/seed.service";
     AuthService,
     RestaurantsService,
     BookingsService,
+    OwnerService,
     TablesService,
     QueueService,
     PaymentsService,

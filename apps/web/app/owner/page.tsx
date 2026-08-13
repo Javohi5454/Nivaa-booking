@@ -1,0 +1,387 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  BarChart3,
+  CalendarDays,
+  ChartNoAxesCombined,
+  ClipboardList,
+  Map,
+  MenuSquare,
+  Search,
+  Users,
+} from "lucide-react";
+import { ApiError, apiFetch } from "@/lib/api/client";
+import { isAuthenticated } from "@/lib/auth";
+import { Badge } from "@/src/components/ui/badge";
+import { Button } from "@/src/components/ui/button";
+import { OwnerSectionId, OwnerShell } from "@/src/components/owner/OwnerShell";
+
+interface OwnerMe {
+  restaurantId: string;
+  restaurantName: string;
+  role: "OWNER" | "ADMIN";
+}
+
+interface OwnerBooking {
+  id: string;
+  bookingNumber: string;
+  guestName: string;
+  guestPhone: string;
+  startsAt: string;
+  endsAt: string;
+  partySize: number;
+  status: string;
+  tables: { id: string; label: string }[];
+}
+
+interface OwnerBookingsResponse {
+  restaurant: { id: string; name: string };
+  range: { from: string; to: string };
+  bookings: OwnerBooking[];
+}
+
+const statusLabels: Record<string, { label: string; variant: "default" | "secondary" | "warning" | "destructive" }> = {
+  CONFIRMED: { label: "Подтверждена", variant: "secondary" },
+  SEATED: { label: "Пришёл", variant: "default" },
+  NO_SHOW: { label: "Не пришёл", variant: "warning" },
+};
+
+const inputClass =
+  "h-10 rounded-xl border border-input bg-card px-3 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring";
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function endOfDay(date: string) {
+  return `${date}T23:59:59.999Z`;
+}
+
+function startOfDay(date: string) {
+  return `${date}T00:00:00.000Z`;
+}
+
+function formatDateTime(iso: string) {
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+export default function OwnerPage() {
+  const queryClient = useQueryClient();
+  const [activeSection, setActiveSection] = useState<OwnerSectionId>("bookings");
+  const [date, setDate] = useState(today);
+  const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (!isAuthenticated()) {
+      window.location.href = "/owner/login";
+    }
+  }, []);
+
+  const meQuery = useQuery({
+    queryKey: ["owner", "me"],
+    queryFn: () => apiFetch<OwnerMe>("/owner/me"),
+  });
+
+  useEffect(() => {
+    const err = meQuery.error;
+    if (err instanceof ApiError && err.status === 401) {
+      window.location.href = "/owner/login";
+    }
+  }, [meQuery.error]);
+
+  const bookingParams = useMemo(
+    () => ({
+      from: startOfDay(date),
+      to: endOfDay(date),
+      status: status || undefined,
+      search: search || undefined,
+    }),
+    [date, search, status]
+  );
+
+  const bookingsQuery = useQuery({
+    queryKey: ["owner", "bookings", bookingParams],
+    queryFn: () =>
+      apiFetch<OwnerBookingsResponse>("/owner/bookings", {
+        params: bookingParams,
+      }),
+    enabled: Boolean(meQuery.data),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ bookingId, nextStatus }: { bookingId: string; nextStatus: "SEATED" | "NO_SHOW" }) =>
+      apiFetch<OwnerBooking>(`/owner/bookings/${bookingId}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["owner", "bookings"] });
+    },
+  });
+
+  const restaurantName = meQuery.data?.restaurantName ?? "Ресторан";
+
+  return (
+    <OwnerShell
+      restaurantName={restaurantName}
+      activeSection={activeSection}
+      onSectionChange={setActiveSection}
+    >
+      {meQuery.error instanceof ApiError && meQuery.error.status === 403 ? (
+        <AccessDenied />
+      ) : activeSection === "bookings" ? (
+        <BookingsSection
+          date={date}
+          status={status}
+          search={search}
+          onDateChange={setDate}
+          onStatusChange={setStatus}
+          onSearchChange={setSearch}
+          data={bookingsQuery.data}
+          loading={bookingsQuery.isLoading || meQuery.isLoading}
+          error={bookingsQuery.error}
+          onStatusChangeAction={(bookingId, nextStatus) =>
+            statusMutation.mutate({ bookingId, nextStatus })
+          }
+          pendingBookingId={statusMutation.variables?.bookingId}
+        />
+      ) : (
+        <ReservedSection section={activeSection} />
+      )}
+    </OwnerShell>
+  );
+}
+
+function BookingsSection({
+  date,
+  status,
+  search,
+  onDateChange,
+  onStatusChange,
+  onSearchChange,
+  data,
+  loading,
+  error,
+  onStatusChangeAction,
+  pendingBookingId,
+}: {
+  date: string;
+  status: string;
+  search: string;
+  onDateChange: (value: string) => void;
+  onStatusChange: (value: string) => void;
+  onSearchChange: (value: string) => void;
+  data?: OwnerBookingsResponse;
+  loading: boolean;
+  error: Error | null;
+  onStatusChangeAction: (bookingId: string, status: "SEATED" | "NO_SHOW") => void;
+  pendingBookingId?: string;
+}) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full bg-brand-mauve px-3 py-1 text-xs font-semibold uppercase text-brand-plum">
+            <ClipboardList className="h-3.5 w-3.5" /> Owner MVP
+          </div>
+          <h1 className="mt-3 font-serif text-[31px] font-semibold leading-[1.1] text-brand-ink">
+            Брони ресторана
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Отмечайте посадку гостей и no-show в течение смены.
+          </p>
+        </div>
+        <div className="grid w-full grid-cols-1 gap-3 sm:w-auto sm:grid-cols-[160px_180px_260px]">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Дата</label>
+            <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} className={inputClass} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Статус</label>
+            <select value={status} onChange={(e) => onStatusChange(e.target.value)} className={inputClass}>
+              <option value="">Все рабочие</option>
+              <option value="CONFIRMED">Подтверждена</option>
+              <option value="SEATED">Пришёл</option>
+              <option value="NO_SHOW">Не пришёл</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Поиск</label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={search}
+                onChange={(e) => onSearchChange(e.target.value)}
+                className={`${inputClass} w-full pl-9`}
+                placeholder="Номер, гость, телефон"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+          {error instanceof ApiError ? error.message : "Не удалось загрузить брони"}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="mt-8 space-y-3">
+          {[0, 1, 2, 3].map((item) => (
+            <div key={item} className="h-24 animate-pulse rounded-2xl border border-border bg-card" />
+          ))}
+        </div>
+      ) : data && data.bookings.length > 0 ? (
+        <div className="mt-8 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
+          <div className="hidden grid-cols-[1.1fr_1fr_1fr_.6fr_.8fr_1fr] gap-4 border-b border-border bg-secondary/50 px-5 py-3 text-xs font-semibold uppercase text-muted-foreground md:grid">
+            <span>Бронь</span>
+            <span>Гость</span>
+            <span>Время</span>
+            <span>Гости</span>
+            <span>Статус</span>
+            <span className="text-right">Действия</span>
+          </div>
+          <div className="divide-y divide-border/70">
+            {data.bookings.map((booking) => (
+              <BookingRow
+                key={booking.id}
+                booking={booking}
+                pending={pendingBookingId === booking.id}
+                onStatusChangeAction={onStatusChangeAction}
+              />
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="mt-8 grid place-items-center rounded-2xl border border-dashed border-border py-20 text-center">
+          <div className="max-w-sm px-6">
+            <CalendarDays className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+            <p className="font-serif text-[20px] font-semibold text-brand-ink">На выбранный день броней нет</p>
+            <p className="mt-1 text-sm text-muted-foreground">Измените дату, статус или поиск.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BookingRow({
+  booking,
+  pending,
+  onStatusChangeAction,
+}: {
+  booking: OwnerBooking;
+  pending: boolean;
+  onStatusChangeAction: (bookingId: string, status: "SEATED" | "NO_SHOW") => void;
+}) {
+  const meta = statusLabels[booking.status] ?? { label: booking.status, variant: "secondary" as const };
+  const tables = booking.tables.map((table) => table.label).join(", ") || "Стол не назначен";
+
+  return (
+    <article className="grid gap-4 px-5 py-4 md:grid-cols-[1.1fr_1fr_1fr_.6fr_.8fr_1fr] md:items-center">
+      <div>
+        <p className="font-semibold text-brand-ink">{booking.bookingNumber}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{tables}</p>
+      </div>
+      <div>
+        <p className="font-medium text-foreground">{booking.guestName || "Гость"}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{booking.guestPhone}</p>
+      </div>
+      <div className="text-sm text-foreground">{formatDateTime(booking.startsAt)}</div>
+      <div className="text-sm text-foreground">{booking.partySize}</div>
+      <div>
+        <Badge variant={meta.variant}>{meta.label}</Badge>
+      </div>
+      <div className="flex flex-wrap justify-start gap-2 md:justify-end">
+        <Button
+          type="button"
+          size="sm"
+          disabled={pending || booking.status === "SEATED"}
+          onClick={() => onStatusChangeAction(booking.id, "SEATED")}
+        >
+          Пришёл
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={pending || booking.status === "NO_SHOW"}
+          onClick={() => onStatusChangeAction(booking.id, "NO_SHOW")}
+        >
+          Не пришёл
+        </Button>
+      </div>
+    </article>
+  );
+}
+
+function AccessDenied() {
+  return (
+    <div className="grid place-items-center rounded-2xl border border-dashed border-border py-24 text-center">
+      <div className="max-w-sm px-6">
+        <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+        <p className="font-serif text-[20px] font-semibold text-brand-ink">Нет доступа к панели ресторана</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Войдите под аккаунтом владельца или обратитесь к администратору.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ReservedSection({ section }: { section: OwnerSectionId }) {
+  const content: Record<OwnerSectionId, { title: string; description: string; icon: React.ComponentType<{ className?: string }> }> = {
+    bookings: {
+      title: "Брони ресторана",
+      description: "Рабочий список броней уже подключён.",
+      icon: ClipboardList,
+    },
+    floor: {
+      title: "Схема зала",
+      description: "Следующий раздел: просмотр зала с занятыми столами и текущими бронями.",
+      icon: Map,
+    },
+    load: {
+      title: "График загруженности",
+      description: "Следующий раздел: загрузка по временным слотам дня и недели.",
+      icon: BarChart3,
+    },
+    analytics: {
+      title: "Аналитика",
+      description: "Следующий раздел: KPI, динамика броней и no-show по выбранному периоду.",
+      icon: ChartNoAxesCombined,
+    },
+    menu: {
+      title: "Меню ещё не подключено",
+      description: "Место зарезервировано в навигации, модель меню будет отдельной задачей.",
+      icon: MenuSquare,
+    },
+    staff: {
+      title: "Управление персоналом",
+      description: "Перед backend приглашениями будет отдельно согласована модель ролей OWNER/STAFF и прав.",
+      icon: Users,
+    },
+  };
+  const item = content[section];
+
+  return (
+    <div className="grid place-items-center rounded-2xl border border-dashed border-border py-24 text-center">
+      <div className="max-w-md px-6">
+        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full bg-brand-mauve text-brand-copper">
+          <item.icon className="h-6 w-6" />
+        </div>
+        <h1 className="font-serif text-[25px] font-semibold leading-[1.2] text-brand-ink">{item.title}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{item.description}</p>
+      </div>
+    </div>
+  );
+}
