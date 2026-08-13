@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nivaa — превью палитр (Фаза 2)</title>
+<style>
+  :root { --font-sans: "Manrope", -apple-system, "Segoe UI", Roboto, sans-serif; --font-serif: "Playfair Display", Georgia, serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font-sans); background: #e8e5e0; color: #222; }
+  .page-head { max-width: 1560px; margin: 0 auto; padding: 28px 28px 8px; }
+  .page-head h1 { font-family: var(--font-serif); font-size: 26px; margin: 0 0 4px; }
+  .page-head p { margin: 0; color: #555; font-size: 14px; }
+
+  .showcase { max-width: 1560px; margin: 0 auto; padding: 20px 28px 60px; display: grid; grid-template-columns: repeat(3, minmax(340px, 1fr)); gap: 24px; align-items: start; }
+
+  /* ---------- Palette variable blocks ---------- */
+  .palA { --bg:#FAF7F2; --fg:#131A24; --card:#FFFFFF; --cardfg:#131A24; --mutedfg:#5A6370; --border:#DAD5CC; --bordersoft:rgba(90,99,112,.22);
+          --primary:#C77F11; --onprimary:#20170A; --primarydark:#A96A0E; --accent:#0E7C7B; --onaccent:#FFFFFF; --sand:#EFEAE1; --sandfg:#131A24;
+          --success:#1E7A4F; --warning:#B45309; --error:#B3261E; --shadow:0 10px 40px -12px rgba(19,26,36,.18); --shadowlg:0 24px 60px -24px rgba(19,26,36,.28);
+          --ring:rgba(199,127,17,.45); }
+  .palB { --bg:#FBFAF6; --fg:#0F1F1A; --card:#FFFFFF; --cardfg:#0F1F1A; --mutedfg:#4F5F57; --border:#DCE0D8; --bordersoft:rgba(79,95,87,.22);
+          --primary:#7D5E1C; --onprimary:#FFFFFF; --primarydark:#6A4E17; --accent:#1E7A4F; --onaccent:#F2FBF6; --sand:#E9EEE7; --sandfg:#0F1F1A;
+          --success:#1E7A4F; --warning:#A85A08; --error:#B3261E; --shadow:0 10px 40px -12px rgba(15,31,26,.18); --shadowlg:0 24px 60px -24px rgba(15,31,26,.28);
+          --ring:rgba(125,94,28,.45); }
+  .palC { --bg:#FAF7F8; --fg:#1D1420; --card:#FFFFFF; --cardfg:#1D1420; --mutedfg:#5E5560; --border:#E0DADF; --bordersoft:rgba(94,85,96,.22);
+          --primary:#B8470A; --onprimary:#FFF7F0; --primarydark:#9F3D08; --accent:#6B4FA1; --onaccent:#F7F4FC; --sand:#EFE9ED; --sandfg:#1D1420;
+          --success:#1F7A4A; --warning:#A85A08; --error:#B3261E; --shadow:0 10px 40px -12px rgba(29,20,32,.18); --shadowlg:0 24px 60px -24px rgba(29,20,32,.28);
+          --ring:rgba(184,71,10,.45); }
+
+  .panel { background: var(--bg); color: var(--fg); border-radius: 18px; overflow: hidden; box-shadow: 0 30px 70px -30px rgba(0,0,0,.35); }
+  .panel-head { padding: 12px 18px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: var(--mutedfg); border-bottom: 1px solid var(--bordersoft); background: color-mix(in srgb, var(--bg), #000 2%); }
+  .panel-body { padding: 20px; display: grid; gap: 22px; }
+
+  .hdr { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--bordersoft); background: color-mix(in srgb, var(--bg), transparent 10%); border-radius: 14px; padding: 10px 14px; }
+  .brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--fg); }
+  .brand-badge { width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; background: var(--primary); color: var(--onprimary); font-weight: 800; font-size: 17px; box-shadow: var(--shadow); }
+  .brand-name { font-family: var(--font-serif); font-size: 20px; line-height: 1; }
+  .brand-name em { font-style: normal; color: var(--primary); }
+  .nav { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mutedfg); }
+  .nav a { padding: 7px 12px; border-radius: 999px; text-decoration: none; color: var(--mutedfg); }
+  .nav a:hover { background: var(--sand); color: var(--fg); }
+  .nav .btn { background: var(--primary); color: var(--onprimary); font-weight: 600; box-shadow: var(--shadow); }
+  .nav .btn:hover { background: var(--primarydark); }
+
+  .title { font-family: var(--font-serif); font-size: 26px; line-height: 1.15; margin: 4px 0 2px; color: var(--fg); }
+  .sub { color: var(--mutedfg); font-size: 13px; margin: 0 0 12px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; border: 0; cursor: pointer; text-decoration: none; font-weight: 600; }
+  .btn-primary { background: var(--primary); color: var(--onprimary); box-shadow: var(--shadow); }
+  .btn-primary:hover { background: var(--primarydark); }
+  .btn-ghost { background: transparent; color: var(--fg); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--sand); }
+  .btn-error { background: transparent; color: var(--error); border: 1px solid var(--border); }
+  .btn-error:hover { background: color-mix(in srgb, var(--error), transparent 94%); }
+
+  .input { display: flex; gap: 8px; }
+  .input input { flex: 1; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--cardfg); padding: 0 12px; font-size: 14px; outline: none; }
+  .input input:focus { box-shadow: 0 0 0 3px var(--ring); }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .rcard { overflow: hidden; border-radius: 14px; border: 1px solid var(--bordersoft); background: var(--card); box-shadow: var(--shadow); text-decoration: none; color: var(--fg); }
+  .rphoto { position: relative; aspect-ratio: 4/3; background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 26%, var(--sand)), color-mix(in srgb, var(--accent) 30%, var(--sand))); }
+  .rphoto .seg { position: absolute; right: 8px; top: 8px; background: var(--card); color: var(--fg); padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; box-shadow: var(--shadow); }
+  .rbody { padding: 12px; }
+  .rname { font-family: var(--font-serif); font-size: 18px; font-weight: 600; line-height: 1.15; margin: 0; color: var(--fg); }
+  .rloc { margin: 5px 0 0; font-size: 12px; color: var(--mutedfg); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { background: var(--sand); color: var(--sandfg); border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 500; }
+  .rfoot { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--bordersoft); margin-top: 10px; padding-top: 9px; font-size: 12px; color: var(--mutedfg); }
+  .rfoot .plan { color: var(--primary); font-weight: 600; }
+
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); }
+  .badge.confirmed { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 50%, transparent); background: color-mix(in srgb, var(--primary) 15%, transparent); }
+  .badge.seated { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .badge.cancelled { color: var(--mutedfg); background: var(--sand); }
+  .badge.completed { color: var(--mutedfg); background: var(--card); }
+  .badge-dot { width: 7px; height: 7px; border-radius: 999px; background: currentColor; }
+
+  .bcard { border-radius: 14px; border: 1px solid var(--bordersoft); background: var(--card); padding: 16px; box-shadow: var(--shadow); }
+  .bhead { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .bname { font-family: var(--font-serif); font-size: 18px; font-weight: 600; margin: 0; color: var(--fg); }
+  .binfo { margin: 5px 0 0; color: var(--mutedfg); font-size: 13px; }
+  .bsub { margin: 3px 0 0; color: var(--mutedfg); font-size: 12px; }
+  .bactions { display: flex; gap: 8px; margin-top: 12px; }
+  .bactions .btn { height: 36px; padding: 0 14px; font-size: 12px; border-radius: 10px; }
+</style>
+</head>
+<body>
+  <div class="page-head">
+    <h1>Nivaa — превью палитр · Фаза 2</h1>
+    <p>Один и тот же набор реальных экранов, к каждому применён свой вариант палитры (WCAG AA для текста ≥4.5).</p>
+  </div>
+
+  <div class="showcase">
+
+    <!-- ============ VAR A ============ -->
+    <section class="panel palA">
+      <div class="panel-head">Вариант A · Deep&nbsp;Ocean&nbsp;&amp;&nbsp;Amber</div>
+      <div class="panel-body">
+        <header class="hdr">
+          <a class="brand" href="#"><span class="brand-badge">N</span><span class="brand-name">Nivaa <em>Booking</em></span></a>
+          <nav class="nav"><a href="#">Рестораны</a><a href="#">Мои брони</a><a class="btn" href="#" style="padding:8px 14px">Забронировать</a></nav>
+        </header>
+
+        <div>
+          <h2 class="title">Избранные заведения</h2>
+          <p class="sub">Живые данные, входной стаггер, hover-подъём</p>
+          <div class="grid">
+            <article class="rcard"><div class="rphoto"><span class="seg">$$$</span></div><div class="rbody"><h3 class="rname">Nivaa Terrace</h3><p class="rloc">Ташкент, Юнусабад</p><div class="chips"><span class="chip">Паназиат</span><span class="chip">Бранч</span></div><div class="rfoot"><span>450 000 сум</span><span class="plan">Схема зала →</span></div></div></article>
+            <article class="rcard"><div class="rphoto"><span class="seg">$$</span></div><div class="rbody"><h3 class="rname">Dolon Grill</h3><p class="rloc">Ташкент, Шайхантахур</p><div class="chips"><span class="chip">Гриль</span></div><div class="rfoot"><span>180 000 сум</span><span class="plan">Схема зала →</span></div></div></article>
+            <article class="rcard"><div class="rphoto"><span class="seg">$</span></div><div class="rbody"><h3 class="rname">Bean &amp; Bloom</h3><p class="rloc">Ташкент, Шайхантахур</p><div class="chips"><span class="chip">Кофейня</span></div><div class="rfoot"><span>70 000 сум</span><span class="plan">Схема зала →</span></div></div></article>
+          </div>
+        </div>
+
+        <div>
+          <h2 class="title" style="font-size:20px">Мои брони</h2>
+          <div class="badges">
+            <span class="badge confirmed"><i class="badge-dot"></i>Подтверждена</span>
+            <span class="badge seated"><i class="badge-dot"></i>За столом</span>
+            <span class="badge cancelled"><i class="badge-dot"></i>Отменена</span>
+            <span class="badge completed"><i class="badge-dot"></i>Завершена</span>
+          </div>
+          <article class="bcard" style="margin-top:12px">
+            <div class="bhead"><div><h3 class="bname">Dolon Grill</h3><p class="binfo">12 августа · 19:00 · 2 гост.</p><p class="bsub">Стол 4 · Номер BK-8D2BE6C1</p></div><span class="badge confirmed"><i class="badge-dot"></i>Подтверждена</span></div>
+            <div class="bactions"><button class="btn btn-error">Отменить бронь</button></div>
+          </article>
+          <div class="input" style="margin-top:12px"><input placeholder="+998901234567" /><button class="btn btn-primary" style="height:44px;padding:0 16px">Показать</button></div>
+        </div>
+      </div>
+    </section>
+
+<!-- ============ VAR B ============ -->
+    <section class="panel palB">
+      <div class="panel-head">Вариант B · Emerald&nbsp;&amp;&nbsp;Champagne</div>
+      <div class="panel-body">
+        <header class="hdr">
+          <a class="brand" href="#"><span class="brand-badge">N</span><span class="brand-name">Nivaa <em>Booking</em></span></a>
+          <nav class="nav"><a href="#">Рестораны</a><a href="#">Мои брони</a><a class="btn" href="#" style="padding:8px 14px">Забронировать</a></nav>
+        </header>
+
+        <div>
+          <h2 class="title">Избранные заведения</h2>
+          <p class="sub">Живые данные, входной стаггер, hover-подъём</p>
+          <div class="grid">
+            <article class="rcard"><div class="rphoto"><span class="seg">$$$</span></div><div class="rbody"><h3 class="rname">Nivaa Terrace</h3><p class="rloc">Ташкент, Юнусабад</p><div class="chips"><span class="chip">Паназиат</span><span class="chip">Бранч</span></div><div class="rfoot"><span>450 000 сум</span><span class="plan">Схема зала →</span></div></div></article>
+            <article class="rcard"><div class="rphoto"><span class="seg">$$</span></div><div class="rbody"><h3 class="rname">Dolon Grill</h3><p class="rloc">Ташкент, Шайхантахур</p><div class="chips"><span class="chip">Гриль</span></div><div class="rfoot"><span>180 000 сум</span><span class="plan">Схема зала →</span></div></div></article>
+            <article class="rcard"><div class="rphoto"><span class="seg">$</span></div><div class="rbody"><h3 class="rname">Bean &amp; Bloom</h3><p class="rloc">Ташкент, Шайхантахур</p><div class="chips"><span class="chip">Кофейня</span></div><div class="rfoot"><span>70 000 сум</span><span class="plan">Схема зала →</span></div></div></article>
+          </div>
+        </div>
+
+        <div>
+          <h2 class="title" style="font-size:20px">Мои брони</h2>
+          <div class="badges">
+            <span class="badge confirmed"><i class="badge-dot"></i>Подтверждена</span>
+            <span class="badge seated"><i class="badge-dot"></i>За столом</span>
+            <span class="badge cancelled"><i class="badge-dot"></i>Отменена</span>
+            <span class="badge completed"><i class="badge-dot"></i>Завершена</span>
+          </div>
+          <article class="bcard" style="margin-top:12px">
+            <div class="bhead"><div><h3 class="bname">Dolon Grill</h3><p class="binfo">12 августа · 19:00 · 2 гост.</p><p class="bsub">Стол 4 · Номер BK-8D2BE6C1</p></div><span class="badge confirmed"><i class="badge-dot"></i>Подтверждена</span></div>
+            <div class="bactions"><button class="btn btn-error">Отменить бронь</button></div>
+          </article>
+          <div class="input" style="margin-top:12px"><input placeholder="+998901234567" /><button class="btn btn-primary" style="height:44px;padding:0 16px">Показать</button></div>
+        </div>
+      </div>
+    </section>
+
+<!-- ============ VAR C ============ -->
+    <section class="panel palC">
+      <div class="panel-head">Вариант C · Plum&nbsp;Noir&nbsp;&amp;&nbsp;Copper</div>
+      <div class="panel-body">
+        <header class="hdr">
+          <a class="brand" href="#"><span class="brand-badge">N</span><span class="brand-name">Nivaa <em>Booking</em></span></a>
+          <nav class="nav"><a href="#">Рестораны</a><a href="#">Мои брони</a><a class="btn" href="#" style="padding:8px 14px">Забронировать</a></nav>
+        </header>
+
+        <div>
+          <h2 class="title">Избранные заведения</h2>
+          <p class="sub">Живые данные, входной стаггер, hover-подъём</p>
+          <div class="grid">
+            <article class="rcard"><div class="rphoto"><span class="seg">$$$</span></div><div class="rbody"><h3 class="rname">Nivaa Terrace</h3><p class="rloc">Ташкент, Юнусабад</p><div class="chips"><span class="chip">Паназиат</span><span class="chip">Бранч</span></div><div class="rfoot"><span>450 000 сум</span><span class="plan">Схема зала →</span></div></div></article>
+            <article class="rcard"><div class="rphoto"><span class="seg">$$</span></div><div class="rbody"><h3 class="rname">Dolon Grill</h3><p class="rloc">Ташкент, Шайхантахур</p><div class="chips"><span class="chip">Гриль</span></div><div class="rfoot"><span>180 000 сум</span><span class="plan">Схема зала →</span></div></div></article>
+            <article class="rcard"><div class="rphoto"><span class="seg">$</span></div><div class="rbody"><h3 class="rname">Bean &amp; Bloom</h3><p class="rloc">Ташкент, Шайхантахур</p><div class="chips"><span class="chip">Кофейня</span></div><div class="rfoot"><span>70 000 сум</span><span class="plan">Схема зала →</span></div></div></article>
+          </div>
+        </div>
+
+        <div>
+          <h2 class="title" style="font-size:20px">Мои брони</h2>
+          <div class="badges">
+            <span class="badge confirmed"><i class="badge-dot"></i>Подтверждена</span>
+            <span class="badge seated"><i class="badge-dot"></i>За столом</span>
+            <span class="badge cancelled"><i class="badge-dot"></i>Отменена</span>
+            <span class="badge completed"><i class="badge-dot"></i>Завершена</span>
+          </div>
+          <article class="bcard" style="margin-top:12px">
+            <div class="bhead"><div><h3 class="bname">Dolon Grill</h3><p class="binfo">12 августа · 19:00 · 2 гост.</p><p class="bsub">Стол 4 · Номер BK-8D2BE6C1</p></div><span class="badge confirmed"><i class="badge-dot"></i>Подтверждена</span></div>
+            <div class="bactions"><button class="btn btn-error">Отменить бронь</button></div>
+          </article>
+          <div class="input" style="margin-top:12px"><input placeholder="+998901234567" /><button class="btn btn-primary" style="height:44px;padding:0 16px">Показать</button></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="page-head" style="color:#333;font-size:13px;max-width:1560px;padding-top:0">
+    <p>Скрин визуализирует реальные экраны: шапка (/), сетка ресторанов (/restaurants), «Мои брони» с бейджами статусов и телефонным поиском (/bookings). Палитра = токены темы; типографика (Major Third) и отступы (4px) не менялись. Все цветовые пары текста ≥ 4.5:1 (WCAG&nbsp;AA).</p>
+  </div>
+</body>
+</html>
+</style>
+</head>

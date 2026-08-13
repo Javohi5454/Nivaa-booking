@@ -50,8 +50,8 @@ export default function RestaurantsPage() {
     cn(
       "h-10 rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       active
-        ? "bg-brand-terracotta text-cream shadow-soft"
-        : "border border-border bg-background text-foreground hover:border-brand-terracotta/60 hover:text-brand-terracotta"
+        ? "bg-brand-copper text-brand-shell shadow-soft"
+        : "border border-border bg-background text-foreground hover:border-brand-copper/60 hover:text-brand-copper"
     );
 
   // Re-mount the grid on every filter change so the list re-staggers without layout jumps.
@@ -61,7 +61,7 @@ export default function RestaurantsPage() {
     <div className="flex min-h-screen flex-col bg-background">
       <Header />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
-        <h1 className="font-serif text-[39px] font-semibold leading-[1.1] text-espresso">
+        <h1 className="font-serif text-[39px] font-semibold leading-[1.1] text-brand-ink">
           Рестораны
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -171,7 +171,7 @@ export default function RestaurantsPage() {
                 <button
                   type="button"
                   onClick={() => void refetch()}
-                  className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-brand-terracotta px-5 text-sm font-semibold text-cream transition-colors hover:bg-brand-terracotta-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-brand-copper px-5 text-sm font-semibold text-brand-shell transition-colors hover:bg-brand-copper-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <RotateCcw className="h-4 w-4" /> Попробовать снова
                 </button>
@@ -185,7 +185,7 @@ export default function RestaurantsPage() {
                 <div className="grid place-items-center rounded-2xl border border-dashed border-border py-24 text-center">
                   <div>
                     <SearchX className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-                    <p className="font-serif text-[20px] font-semibold text-espresso">
+                    <p className="font-serif text-[20px] font-semibold text-brand-ink">
                       Ничего не найдено
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
@@ -195,7 +195,7 @@ export default function RestaurantsPage() {
                       <button
                         type="button"
                         onClick={clearFilters}
-                        className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-5 text-sm font-semibold text-espresso transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-5 text-sm font-semibold text-brand-ink transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <RotateCcw className="h-4 w-4" /> Сбросить фильтры
                       </button>

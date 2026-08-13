@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { CalendarCheck2, Phone, Search, Trash2 } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api/client";
 import type { GuestBooking, GuestBookingsResponse } from "@/lib/api/types";
@@ -21,11 +21,11 @@ import {
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   CONFIRMED: {
     label: "Подтверждена",
-    cls: "border-brand-gold/50 bg-brand-gold/15 text-brand-gold",
+    cls: "border-brand-violet/50 bg-brand-violet/15 text-brand-violet",
   },
   SEATED: {
     label: "За столом",
-    cls: "border-brand-terracotta/40 bg-brand-terracotta/10 text-brand-terracotta",
+    cls: "border-brand-copper/40 bg-brand-copper/10 text-brand-copper",
   },
   CANCELLED: {
     label: "Отменена",
@@ -57,8 +57,23 @@ function formatDateTime(iso: string): string {
   });
 }
 
-const isCancellable = (status: string) =>
-  status === "CONFIRMED" || status === "SEATED";
+const isCancellable = (status: string) => status === "CONFIRMED";
+
+// Card entry / exit animation, reused by both section lists. The parent grid
+// staggers these; the container is keyed so it re-runs on every render.
+const cardItemVariants: Variants = {
+  hidden: { opacity: 0, y: 12 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
+  },
+  exit: {
+    opacity: 0,
+    x: -16,
+    transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] },
+  },
+};
 
 export default function BookingsPage() {
   const reduce = useReducedMotion();
@@ -119,15 +134,14 @@ export default function BookingsPage() {
       <motion.article
         key={booking.id}
         layout
-        initial={reduce ? false : { opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={reduce ? { opacity: 0 } : { opacity: 0, x: -16 }}
-        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+        variants={cardItemVariants}
+        initial={reduce ? false : "hidden"}
+        exit={reduce ? "hidden" : "exit"}
         className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="font-serif text-[20px] font-semibold leading-[1.2] text-espresso">
+            <h3 className="font-serif text-[20px] font-semibold leading-[1.2] text-brand-ink">
               {booking.restaurant.name}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -167,7 +181,7 @@ export default function BookingsPage() {
     <div className="flex min-h-screen flex-col bg-background">
       <Header />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
-        <h1 className="font-serif text-[39px] font-semibold leading-[1.1] text-espresso">
+        <h1 className="font-serif text-[39px] font-semibold leading-[1.1] text-brand-ink">
           Мои брони
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -197,7 +211,7 @@ export default function BookingsPage() {
               type="button"
               onClick={submit}
               disabled={!phone.trim()}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-terracotta px-6 text-sm font-semibold text-cream shadow-soft transition-colors hover:bg-brand-terracotta-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-copper px-6 text-sm font-semibold text-brand-shell shadow-soft transition-colors hover:bg-brand-copper-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Search className="h-4 w-4" /> Показать
             </button>
@@ -237,7 +251,7 @@ export default function BookingsPage() {
                 <button
                   type="button"
                   onClick={() => void refetch()}
-                  className="mt-4 inline-flex h-10 items-center rounded-xl bg-brand-terracotta px-5 text-sm font-semibold text-cream transition-colors hover:bg-brand-terracotta-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="mt-4 inline-flex h-10 items-center rounded-xl bg-brand-copper px-5 text-sm font-semibold text-brand-shell transition-colors hover:bg-brand-copper-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Повторить
                 </button>
@@ -249,22 +263,38 @@ export default function BookingsPage() {
             <div className="space-y-8">
               {upcoming.length > 0 && (
                 <section>
-                  <h2 className="font-serif text-[20px] font-semibold leading-[1.2] text-espresso">
+                  <h2 className="font-serif text-[20px] font-semibold leading-[1.2] text-brand-ink">
                     Предстоящие
                   </h2>
-                  <div className="mt-4 space-y-4">
+                  <motion.div
+                    key="upcoming-list"
+                    className="mt-4 space-y-4"
+                    initial={reduce ? false : "hidden"}
+                    animate="show"
+                    variants={{
+                      show: { transition: { staggerChildren: reduce ? 0 : 0.05 } },
+                    }}
+                  >
                     {upcoming.map(renderCard)}
-                  </div>
+                  </motion.div>
                 </section>
               )}
               {past.length > 0 && (
                 <section>
-                  <h2 className="font-serif text-[20px] font-semibold leading-[1.2] text-espresso">
+                  <h2 className="font-serif text-[20px] font-semibold leading-[1.2] text-brand-ink">
                     Прошедшие
                   </h2>
-                  <div className="mt-4 space-y-4">
+                  <motion.div
+                    key="past-list"
+                    className="mt-4 space-y-4"
+                    initial={reduce ? false : "hidden"}
+                    animate="show"
+                    variants={{
+                      show: { transition: { staggerChildren: reduce ? 0 : 0.05 } },
+                    }}
+                  >
                     {past.map(renderCard)}
-                  </div>
+                  </motion.div>
                 </section>
               )}
             </div>
@@ -274,7 +304,7 @@ export default function BookingsPage() {
             <div className="grid place-items-center rounded-2xl border border-dashed border-border py-20 text-center">
               <div>
                 <CalendarCheck2 className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-                <p className="font-serif text-[20px] font-semibold text-espresso">
+                <p className="font-serif text-[20px] font-semibold text-brand-ink">
                   {data.message ?? "Броней на этот номер не найдено"}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -282,7 +312,7 @@ export default function BookingsPage() {
                 </p>
                 <Link
                   href="/restaurants"
-                  className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl bg-brand-terracotta px-5 text-sm font-semibold text-cream transition-colors hover:bg-brand-terracotta-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl bg-brand-copper px-5 text-sm font-semibold text-brand-shell transition-colors hover:bg-brand-copper-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Выбрать ресторан
                 </Link>
@@ -302,7 +332,7 @@ export default function BookingsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="font-serif text-[20px] text-espresso">
+            <DialogTitle className="font-serif text-[20px] text-brand-ink">
               Отменить бронь?
             </DialogTitle>
             <DialogDescription>

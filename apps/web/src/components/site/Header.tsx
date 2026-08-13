@@ -18,7 +18,7 @@ export function Header() {
           </Link>
           <Link
             href="/restaurants"
-            className="rounded-full bg-brand-terracotta px-5 py-2 text-cream shadow-soft transition-colors hover:bg-brand-terracotta-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-full bg-brand-copper px-5 py-2 text-brand-shell shadow-soft transition-colors hover:bg-brand-copper-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Забронировать
           </Link>

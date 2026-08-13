@@ -54,8 +54,8 @@ export function SlotPicker({ value, onChange, onContinue }: SlotPickerProps) {
                 "h-9 rounded-lg border text-sm font-medium transition-colors",
                 slot.disabled && "cursor-not-allowed opacity-35",
                 !slot.disabled && value.time === slot.value
-                  ? "border-brand-terracotta bg-brand-terracotta text-cream shadow-soft"
-                  : "border-border bg-card hover:border-brand-terracotta/60 hover:text-brand-terracotta"
+                  ? "border-brand-copper bg-brand-copper text-brand-shell shadow-soft"
+                  : "border-border bg-card hover:border-brand-copper/60 hover:text-brand-copper"
               )}
             >
               {slot.label}
@@ -78,8 +78,8 @@ export function SlotPicker({ value, onChange, onContinue }: SlotPickerProps) {
               className={cn(
                 "h-9 w-11 rounded-lg border text-sm font-medium transition-colors",
                 value.partySize === size
-                  ? "border-brand-terracotta bg-brand-terracotta text-cream"
-                  : "border-border bg-card hover:border-brand-terracotta/60"
+                  ? "border-brand-copper bg-brand-copper text-brand-shell"
+                  : "border-border bg-card hover:border-brand-copper/60"
               )}
             >
               {size}
@@ -102,8 +102,8 @@ export function SlotPicker({ value, onChange, onContinue }: SlotPickerProps) {
               className={cn(
                 "h-9 rounded-lg border text-xs font-medium transition-colors",
                 value.duration === opt.value
-                  ? "border-brand-gold bg-brand-gold text-espresso"
-                  : "border-border bg-card hover:border-brand-gold"
+                  ? "border-brand-violet bg-brand-violet text-brand-ink"
+                  : "border-border bg-card hover:border-brand-violet"
               )}
             >
               {opt.label}
@@ -116,7 +116,7 @@ export function SlotPicker({ value, onChange, onContinue }: SlotPickerProps) {
         type="button"
         disabled={!canContinue}
         onClick={onContinue}
-        className="w-full rounded-xl bg-brand-terracotta py-3 text-sm font-semibold text-cream shadow-soft transition-colors hover:bg-brand-terracotta-dark disabled:cursor-not-allowed disabled:opacity-50"
+        className="w-full rounded-xl bg-brand-copper py-3 text-sm font-semibold text-brand-shell shadow-soft transition-colors hover:bg-brand-copper-dark disabled:cursor-not-allowed disabled:opacity-50"
       >
         Выбрать стол на карте
       </button>

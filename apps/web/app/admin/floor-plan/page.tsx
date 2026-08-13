@@ -153,9 +153,9 @@ export default function FloorPlanPage() {
   };
 
   const saveIndicator = {
-    saved: { node: (<><Check className="h-4 w-4" /> Сохранено</>), cls: "text-brand-espresso bg-brand-gold/10 border-brand-gold/40" },
-    dirty: { node: (<><span className="h-2 w-2 rounded-full bg-brand-terracotta" /> Есть несохранённые изменения</>), cls: "text-brand-terracotta-dark bg-brand-sand border-border" },
-    saving: { node: (<><span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-terracotta border-t-transparent" /> Сохранение...</>), cls: "text-muted-foreground bg-card border-border" },
+    saved: { node: (<><Check className="h-4 w-4" /> Сохранено</>), cls: "text-brand-ink bg-brand-violet/10 border-brand-violet/40" },
+    dirty: { node: (<><span className="h-2 w-2 rounded-full bg-brand-copper" /> Есть несохранённые изменения</>), cls: "text-brand-copper-dark bg-brand-mauve border-border" },
+    saving: { node: (<><span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-copper border-t-transparent" /> Сохранение...</>), cls: "text-muted-foreground bg-card border-border" },
     conflict: { node: (<><TriangleAlert className="h-4 w-4" /> Конфликт версии — план обновлён</>), cls: "text-destructive bg-destructive/5 border-destructive/30" },
   }[saveState];
 
@@ -163,7 +163,7 @@ export default function FloorPlanPage() {
     <AdminShell>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-[31px] font-semibold leading-[1.1] text-espresso">Планировка зала</h1>
+          <h1 className="font-serif text-[31px] font-semibold leading-[1.1] text-brand-ink">Планировка зала</h1>
           <p className="mt-1 text-sm text-muted-foreground">Выберите ресторан и перетащите столики по залу</p>
         </div>
         {layout && (
@@ -174,7 +174,7 @@ export default function FloorPlanPage() {
             <button
               onClick={() => void save()}
               disabled={saveState !== "dirty" && saveState !== "conflict"}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-terracotta px-4 text-sm font-semibold text-cream transition-colors hover:bg-brand-terracotta-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-copper px-4 text-sm font-semibold text-brand-shell transition-colors hover:bg-brand-copper-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Save className="h-4 w-4" /> Сохранить (v{layout.layoutVersion})
             </button>
@@ -218,7 +218,7 @@ export default function FloorPlanPage() {
         </div>
         {restaurantId && (
           <span className="text-sm text-muted-foreground">
-            Редактируете: <span className="font-medium text-espresso">{selectedName}</span>
+            Редактируете: <span className="font-medium text-brand-ink">{selectedName}</span>
           </span>
         )}
       </div>
@@ -297,8 +297,8 @@ export default function FloorPlanPage() {
                     "flex flex-col items-center justify-center border-2 select-none transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     shapeClass(t.shape),
                     dragging
-                      ? "border-brand-terracotta bg-brand-terracotta/40 text-cream shadow-soft-lg"
-                      : "border-brand-gold/70 bg-card shadow-md hover:border-brand-terracotta hover:shadow-soft"
+                      ? "border-brand-copper bg-brand-copper/40 text-brand-shell shadow-soft-lg"
+                      : "border-brand-violet/70 bg-card shadow-md hover:border-brand-copper hover:shadow-soft"
                   )}
                 >
                   <span className="pointer-events-none px-1 text-center font-serif text-xs font-semibold leading-tight">

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { ArrowLeft, MapPin, Wallet, Armchair } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
 import type { Restaurant } from "@/lib/api/types";
@@ -16,13 +17,22 @@ import { Header } from "@/src/components/site/Header";
 import { Footer } from "@/src/components/site/Footer";
 import { FloorPlanViewer } from "@/src/components/floor-plan/FloorPlanViewer";
 import { BookingPanel } from "@/src/components/booking/BookingPanel";
-import { segmentOf, formatCheck } from "@/src/components/restaurants/RestaurantCard";
+import { segmentOf, formatCheck, CARD_EASE } from "@/src/components/restaurants/RestaurantCard";
 import type { TablePresentation, FloorTable } from "@/lib/api/types";
+
+const heroItem: Variants = {
+  hidden: { opacity: 0, y: 16 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.4, ease: CARD_EASE },
+  },
+};
 
 function Legend() {
   const items: { label: string; cls: string }[] = [
-    { label: "Свободен", cls: "border border-brand-gold/60 bg-card" },
-    { label: "Выбран", cls: "bg-brand-terracotta ring-2 ring-brand-terracotta/30" },
+    { label: "Свободен", cls: "border border-brand-violet/60 bg-card" },
+    { label: "Выбран", cls: "bg-brand-copper ring-2 ring-brand-copper/30" },
     { label: "Занят", cls: "bg-muted opacity-60" },
   ];
   return (
@@ -39,6 +49,7 @@ function Legend() {
 export default function RestaurantFloorPlanPage() {
   const params = useParams<{ id: string }>();
   const restaurantId = params.id;
+  const reduce = useReducedMotion();
   const initialized = useRef(false);
 
   const {
@@ -122,7 +133,7 @@ export default function RestaurantFloorPlanPage() {
       <Header />
       <main className="flex-1">
         {/* Photo hero */}
-        <section className="relative overflow-hidden bg-espresso text-cream">
+        <section className="relative overflow-hidden bg-brand-ink text-brand-shell">
           {restaurant?.photo ? (
             <>
               <img
@@ -130,25 +141,34 @@ export default function RestaurantFloorPlanPage() {
                 alt=""
                 className="absolute inset-0 h-full w-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-espresso via-espresso/85 to-espresso/45" />
+              <div className="absolute inset-0 bg-gradient-to-t from-brand-ink via-brand-ink/85 to-brand-ink/45" />
             </>
           ) : (
-            <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-brand-terracotta/25 blur-3xl" />
+            <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-brand-copper/25 blur-3xl" />
           )}
 
-          <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
-            <Link
-              href="/restaurants"
-              className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-cream/75 transition-colors hover:text-brand-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> Все рестораны
-            </Link>
-            <div className="max-w-3xl">
+          <motion.div
+            initial={reduce ? false : "hidden"}
+            animate="show"
+            variants={{
+              show: { transition: { staggerChildren: reduce ? 0 : 0.06 } },
+            }}
+            className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16"
+          >
+            <motion.div variants={heroItem}>
+              <Link
+                href="/restaurants"
+                className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-brand-shell/75 transition-colors hover:text-brand-violet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Все рестораны
+              </Link>
+            </motion.div>
+            <motion.div variants={heroItem} className="max-w-3xl">
               <h1 className="font-serif text-[25px] font-semibold leading-[1.15] sm:text-[39px] sm:leading-[1.1]">
                 {restaurant?.name ?? "Схема зала"}
               </h1>
               {restaurant?.city && (
-                <p className="mt-3 flex items-center gap-1.5 text-sm text-cream/85">
+                <p className="mt-3 flex items-center gap-1.5 text-sm text-brand-shell/85">
                   <MapPin className="h-4 w-4" />
                   {restaurant.city}
                   {restaurant.district ? ` · ${restaurant.district}` : ""}
@@ -159,26 +179,29 @@ export default function RestaurantFloorPlanPage() {
                     {heroCuisines.slice(0, 4).map((c) => (
                       <span
                         key={c}
-                        className="rounded-full border border-cream/20 bg-cream/10 px-3 py-1 text-xs font-medium text-cream/90"
+                        className="rounded-full border border-brand-shell/20 bg-brand-shell/10 px-3 py-1 text-xs font-medium text-brand-shell/90"
                       >
                         {c}
                       </span>
                     ))}
                     {(check || segment) && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-gold/20 px-3 py-1 text-xs font-semibold text-brand-gold">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-violet/20 px-3 py-1 text-xs font-semibold text-brand-violet">
                         <Wallet className="h-3.5 w-3.5" />
                         {[segment, check].filter(Boolean).join(" · ") || "—"}
                       </span>
                     )}
                   </div>
                 )}
-            </div>
+            </motion.div>
             {date && (
-              <p className="mt-5 inline-flex rounded-full bg-cream/10 px-4 py-2 text-sm text-cream/90">
+              <motion.p
+                variants={heroItem}
+                className="mt-5 inline-flex rounded-full bg-brand-shell/10 px-4 py-2 text-sm text-brand-shell/90"
+              >
                 {date} · {time} · {partySize} гост.
-              </p>
+              </motion.p>
             )}
-          </div>
+          </motion.div>
         </section>
 
         {/* Map + booking panel */}

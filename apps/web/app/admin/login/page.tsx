@@ -44,8 +44,8 @@ export default function AdminLoginPage() {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-background">
-      <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-brand-terracotta/20 blur-3xl" />
-      <div className="pointer-events-none absolute -left-28 bottom-0 h-80 w-80 rounded-full bg-brand-gold/20 blur-3xl" />
+      <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-brand-copper/20 blur-3xl" />
+      <div className="pointer-events-none absolute -left-28 bottom-0 h-80 w-80 rounded-full bg-brand-violet/20 blur-3xl" />
       <header className="relative z-10 border-b border-border/60 bg-card/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <BrandMark />
@@ -69,7 +69,7 @@ export default function AdminLoginPage() {
             transition={{ duration: 0.3 }}
             className="w-full rounded-2xl border border-border/70 bg-card p-8 shadow-soft"
           >
-          <h1 className="font-serif text-[25px] font-semibold leading-[1.2] text-espresso">
+          <h1 className="font-serif text-[25px] font-semibold leading-[1.2] text-brand-ink">
             Вход в панель
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -123,7 +123,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={loading || !email || !password}
-              className="w-full rounded-xl bg-brand-terracotta py-3 text-sm font-semibold text-cream shadow-soft transition-colors hover:bg-brand-terracotta-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full rounded-xl bg-brand-copper py-3 text-sm font-semibold text-brand-shell shadow-soft transition-colors hover:bg-brand-copper-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {loading ? "Входим..." : "Войти"}
             </button>

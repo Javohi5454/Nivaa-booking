@@ -183,7 +183,7 @@ export function BookingPanel({
                 <span
                   className={cn(
                     "h-1.5 w-full rounded-full transition-colors duration-300",
-                    active || isDone ? "bg-brand-terracotta" : done ? "bg-brand-gold" : "bg-muted"
+                    active || isDone ? "bg-brand-copper" : done ? "bg-brand-violet" : "bg-muted"
                   )}
                 />
               </li>
@@ -212,7 +212,7 @@ export function BookingPanel({
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={pickAnother}
-                className="inline-flex items-center gap-2 rounded-lg bg-brand-terracotta px-3 py-2 text-xs font-semibold text-cream transition-colors hover:bg-brand-terracotta-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex items-center gap-2 rounded-lg bg-brand-copper px-3 py-2 text-xs font-semibold text-brand-shell transition-colors hover:bg-brand-copper-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Armchair className="h-4 w-4" /> Выбрать другой стол
               </button>
@@ -260,7 +260,7 @@ export function BookingPanel({
                   <div className="flex flex-col items-center gap-3 py-8 text-center">
                     <Armchair className="h-8 w-8 text-muted-foreground" />
                     <div>
-                      <p className="font-serif text-[20px] font-semibold text-espresso">
+                      <p className="font-serif text-[20px] font-semibold text-brand-ink">
                         Свободных столов нет
                       </p>
                       <p className="mt-1 text-sm text-muted-foreground">
@@ -270,7 +270,7 @@ export function BookingPanel({
                     </div>
                     <button
                       onClick={changeSlot}
-                      className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-terracotta px-5 text-sm font-semibold text-cream transition-colors hover:bg-brand-terracotta-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-copper px-5 text-sm font-semibold text-brand-shell transition-colors hover:bg-brand-copper-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Clock className="h-4 w-4" /> Выбрать другое время
                     </button>
@@ -285,16 +285,16 @@ export function BookingPanel({
                       . Нажмите на свободный стол на карте, чтобы выбрать его.
                     </p>
                     {selectedTableId ? (
-                      <div className="flex items-start justify-between gap-3 rounded-xl border border-brand-gold/50 bg-brand-gold/10 p-3 text-sm">
+                      <div className="flex items-start justify-between gap-3 rounded-xl border border-brand-violet/50 bg-brand-violet/10 p-3 text-sm">
                         <div>
-                          <p className="font-semibold text-espresso">
+                          <p className="font-semibold text-brand-ink">
                             {selectedTableLabel ?? "Стол выбран"}
                           </p>
                           <p className="mt-0.5 text-muted-foreground">
                             {date} в {time} · {partySize} гостей · {durationLabel}
                           </p>
                         </div>
-                        <Armchair className="h-5 w-5 shrink-0 text-brand-terracotta" />
+                        <Armchair className="h-5 w-5 shrink-0 text-brand-copper" />
                       </div>
                     ) : (
                       <div className="rounded-xl border border-dashed border-border p-3 text-center text-sm text-muted-foreground">
@@ -304,7 +304,7 @@ export function BookingPanel({
                     <button
                       disabled={!selectedTableId}
                       onClick={() => setStep("details")}
-                      className="w-full rounded-xl bg-brand-terracotta py-3 text-sm font-semibold text-cream shadow-soft transition-colors hover:bg-brand-terracotta-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full rounded-xl bg-brand-copper py-3 text-sm font-semibold text-brand-shell shadow-soft transition-colors hover:bg-brand-copper-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Продолжить
                     </button>
@@ -320,7 +320,7 @@ export function BookingPanel({
                     {date} в {time} · {partySize} гост.
                   </span>
                   <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                    <Armchair className="h-3.5 w-3.5 text-brand-terracotta" />
+                    <Armchair className="h-3.5 w-3.5 text-brand-copper" />
                     {selectedTableLabel ?? "Стол"} · {durationLabel}
                   </span>
                 </div>
@@ -334,7 +334,7 @@ export function BookingPanel({
 
             {step === "hold" && hold && (
               <div className="space-y-4 text-center">
-                <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-brand-gold/20 text-brand-gold">
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-brand-violet/20 text-brand-violet">
                   <Clock className="h-7 w-7" />
                 </div>
                 <div>
@@ -372,7 +372,7 @@ export function BookingPanel({
                 <button
                   disabled={busy}
                   onClick={() => void confirmHold()}
-                  className="w-full rounded-xl bg-brand-terracotta py-3 text-sm font-semibold text-cream shadow-soft transition-colors hover:bg-brand-terracotta-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="w-full rounded-xl bg-brand-copper py-3 text-sm font-semibold text-brand-shell shadow-soft transition-colors hover:bg-brand-copper-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {confirmBooking.isPending ? "Подтверждаем..." : "Подтвердить бронь"}
                 </button>
@@ -393,7 +393,7 @@ export function BookingPanel({
                   transition={
                     reduceMotion ? { duration: 0.1 } : { type: "spring", stiffness: 260, damping: 18 }
                   }
-                  className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-brand-gold/20 text-brand-gold"
+                  className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-brand-violet/20 text-brand-violet"
                 >
                   <CheckCircle2 className="h-8 w-8" />
                 </motion.div>
@@ -421,7 +421,7 @@ export function BookingPanel({
                 </div>
                 <Link
                   href="/bookings"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-terracotta py-3 text-sm font-semibold text-cream shadow-soft transition-colors hover:bg-brand-terracotta-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-copper py-3 text-sm font-semibold text-brand-shell shadow-soft transition-colors hover:bg-brand-copper-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <CalendarCheck2 className="h-4 w-4" /> Мои брони
                 </Link>

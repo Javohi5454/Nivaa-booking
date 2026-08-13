@@ -44,7 +44,7 @@ export function GuestForm({ submitting, onSubmit, onBack }: GuestFormProps) {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="mb-1.5 block text-sm font-medium text-muted-foreground">
-            Имя <span className="text-brand-terracotta">*</span>
+            Имя <span className="text-brand-copper">*</span>
           </label>
           <input
             value={form.firstName}
@@ -73,7 +73,7 @@ export function GuestForm({ submitting, onSubmit, onBack }: GuestFormProps) {
 
       <div>
         <label className="mb-1.5 block text-sm font-medium text-muted-foreground">
-          Телефон <span className="text-brand-terracotta">*</span>
+          Телефон <span className="text-brand-copper">*</span>
         </label>
         <input
           type="tel"
@@ -113,7 +113,7 @@ export function GuestForm({ submitting, onSubmit, onBack }: GuestFormProps) {
         <button
           type="submit"
           disabled={submitting}
-          className="h-11 flex-1 rounded-xl bg-brand-terracotta px-4 text-sm font-semibold text-cream shadow-soft transition-colors hover:bg-brand-terracotta-dark disabled:opacity-50"
+          className="h-11 flex-1 rounded-xl bg-brand-copper px-4 text-sm font-semibold text-brand-shell shadow-soft transition-colors hover:bg-brand-copper-dark disabled:opacity-50"
         >
           {submitting ? "Бронируем..." : "Забронировать стол"}
         </button>

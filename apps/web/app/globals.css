@@ -4,49 +4,54 @@
 
 @layer base {
   :root {
-    /* Warm premium restaurant palette */
-    --background: 40 33% 96%;
-    --foreground: 20 24% 10%;
-    --card: 40 36% 98%;
-    --card-foreground: 20 24% 10%;
-    --popover: 40 36% 98%;
-    --popover-foreground: 20 24% 10%;
-    --primary: 17 58% 42%;
-    --primary-foreground: 40 40% 97%;
-    --secondary: 36 42% 90%;
-    --secondary-foreground: 20 24% 12%;
-    --muted: 38 30% 92%;
-    --muted-foreground: 26 14% 40%;
-    --accent: 40 48% 60%;
-    --accent-foreground: 20 24% 10%;
-    --destructive: 353 55% 40%;
+    /* Plum Noir & Copper — premium hospitality palette (Variant C).
+       Light: basalt-plum neutrals, copper CTA, violet accent. WCAG AA. */
+    --background: 340 23.1% 97.5%;
+    --foreground: 285 23.1% 10.2%;
+    --card: 0 0% 100%;
+    --card-foreground: 285 23.1% 10.2%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 285 23.1% 10.2%;
+    --primary: 21 89.7% 38%;
+    --primary-foreground: 28 100% 97.1%;
+    --secondary: 320 15.8% 92.5%;
+    --secondary-foreground: 285 23.1% 10.2%;
+    --muted: 312 15.2% 93.5%;
+    --muted-foreground: 289.1 6.1% 35.5%;
+    --accent: 260.5 34.2% 47.1%;
+    --accent-foreground: 260 28% 97%;
+    --destructive: 3.2 71.3% 41%;
     --destructive-foreground: 0 0% 100%;
-    --border: 30 20% 84%;
-    --input: 30 20% 82%;
-    --ring: 17 58% 42%;
+    --success: 153 60% 30%;
+    --warning: 28 92% 35%;
+    --border: 310 8.8% 86.7%;
+    --input: 310 8.8% 86.7%;
+    --ring: 21 89.7% 38%;
     --radius: 0.75rem;
   }
 
   .dark {
-    --background: 20 25% 8%;
-    --foreground: 40 30% 94%;
-    --card: 22 22% 12%;
-    --card-foreground: 40 30% 94%;
-    --popover: 22 22% 12%;
-    --popover-foreground: 40 30% 94%;
-    --primary: 18 62% 46%;
-    --primary-foreground: 40 40% 97%;
-    --secondary: 24 20% 20%;
-    --secondary-foreground: 40 30% 94%;
-    --muted: 24 18% 20%;
-    --muted-foreground: 40 15% 64%;
-    --accent: 33 42% 58%;
-    --accent-foreground: 20 24% 10%;
-    --destructive: 353 52% 46%;
+    --background: 280 20.9% 8.4%;
+    --foreground: 300 21.4% 94.5%;
+    --card: 278.2 17.5% 12.4%;
+    --card-foreground: 300 21.4% 94.5%;
+    --popover: 278.2 17.5% 12.4%;
+    --popover-foreground: 300 21.4% 94.5%;
+    --primary: 24.3 87.5% 37.6%;
+    --primary-foreground: 28.7 100% 95.5%;
+    --secondary: 280 15% 15.7%;
+    --secondary-foreground: 300 21.4% 94.5%;
+    --muted: 278.2 15.9% 13.5%;
+    --muted-foreground: 280 7.4% 68.2%;
+    --accent: 260 39.1% 59.4%;
+    --accent-foreground: 260 27.3% 8.6%;
+    --destructive: 4.1 61.2% 52.5%;
     --destructive-foreground: 0 0% 100%;
-    --border: 24 18% 22%;
-    --input: 24 18% 20%;
-    --ring: 18 62% 46%;
+    --success: 152 46% 43%;
+    --warning: 34 78% 50%;
+    --border: 277.5 14.8% 21.2%;
+    --input: 278.2 12.4% 17.5%;
+    --ring: 24.3 87.5% 37.6%;
   }
 }
 

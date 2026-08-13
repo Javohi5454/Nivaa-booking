@@ -11,3 +11,4 @@ coverage
 *.tar.gz
 *.tsbuildinfo
 *.bak
+dump.rdb

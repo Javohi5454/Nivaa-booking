@@ -51,9 +51,9 @@ export function RestaurantCard({ restaurant, className }: RestaurantCardProps) {
     <motion.div variants={restaurantCardVariants} className={className}>
       <Link
         href={`/restaurants/${restaurant.id}`}
-        className="card-lift group flex h-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft transition-all duration-200 hover:border-brand-terracotta/50 hover:shadow-soft-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="card-lift group flex h-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft transition-all duration-200 hover:border-brand-copper/50 hover:shadow-soft-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <div className="relative aspect-[4/3] overflow-hidden bg-brand-sand">
+        <div className="relative aspect-[4/3] overflow-hidden bg-brand-mauve">
           {restaurant.photo ? (
             <img
               src={restaurant.photo}
@@ -62,24 +62,24 @@ export function RestaurantCard({ restaurant, className }: RestaurantCardProps) {
               className="card-img-zoom h-full w-full object-cover transition-transform duration-500 ease-out"
             />
           ) : (
-            <div className="grid h-full w-full place-items-center text-brand-terracotta/50">
+            <div className="grid h-full w-full place-items-center text-brand-copper/50">
               <Armchair className="h-12 w-12" />
             </div>
           )}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-espresso/50 via-transparent to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-brand-ink/50 via-transparent to-transparent" />
           {segment && (
-            <span className="absolute right-3 top-3 rounded-full bg-cream/90 px-2.5 py-1 text-xs font-semibold text-espresso shadow-soft backdrop-blur-sm">
+            <span className="absolute right-3 top-3 rounded-full bg-brand-shell/90 px-2.5 py-1 text-xs font-semibold text-brand-ink shadow-soft backdrop-blur-sm">
               {segment}
             </span>
           )}
         </div>
 
         <div className="flex flex-1 flex-col p-5">
-          <h2 className="font-serif text-[25px] font-semibold leading-[1.15] text-espresso transition-colors group-hover:text-brand-terracotta">
+          <h2 className="font-serif text-[25px] font-semibold leading-[1.15] text-brand-ink transition-colors group-hover:text-brand-copper">
             {restaurant.name}
           </h2>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-            <MapPin className="h-4 w-4 shrink-0 text-brand-terracotta/70" />
+            <MapPin className="h-4 w-4 shrink-0 text-brand-copper/70" />
             {[restaurant.city, restaurant.district]
               .filter(Boolean)
               .join(", ") || "Ташкент"}
@@ -90,7 +90,7 @@ export function RestaurantCard({ restaurant, className }: RestaurantCardProps) {
               {cuisines.slice(0, 3).map((c) => (
                 <span
                   key={c}
-                  className="rounded-full bg-brand-sand px-3 py-1 text-xs font-medium text-espresso"
+                  className="rounded-full bg-brand-mauve px-3 py-1 text-xs font-medium text-brand-ink"
                 >
                   {c}
                 </span>
@@ -106,7 +106,7 @@ export function RestaurantCard({ restaurant, className }: RestaurantCardProps) {
             ) : (
               <span />
             )}
-            <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-brand-terracotta">
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-brand-copper">
               Схема зала
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </span>

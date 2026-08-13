@@ -180,10 +180,10 @@ export function FloorPlanViewer({
       {tables.length === 0 && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <div className="max-w-xs px-6 text-center">
-            <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-brand-sand text-brand-terracotta-dark">
+            <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-brand-mauve text-brand-copper-dark">
               <Armchair className="h-6 w-6" />
             </div>
-            <p className="font-serif text-[20px] font-semibold leading-[1.2] text-espresso">
+            <p className="font-serif text-[20px] font-semibold leading-[1.2] text-brand-ink">
               Схема зала пока не заполнена
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -257,7 +257,7 @@ export function FloorPlanViewer({
       </div>
 
       {/* Hint */}
-      <div className="pointer-events-none absolute bottom-4 left-4 rounded-full bg-espresso/70 px-3 py-1 text-xs text-cream/85">
+      <div className="pointer-events-none absolute bottom-4 left-4 rounded-full bg-brand-ink/70 px-3 py-1 text-xs text-brand-shell/85">
         Колесо / pinch — масштаб, перетащите зал — панорама
       </div>
     </div>
@@ -283,10 +283,10 @@ function presentationClasses(
   isSelected: boolean
 ): string {
   if (isSelected || presentation === "selected") {
-    return "border-2 border-brand-terracotta/80 bg-brand-terracotta text-cream ring-4 ring-brand-terracotta/30 shadow-soft-lg cursor-pointer";
+    return "border-2 border-brand-copper/80 bg-brand-copper text-brand-shell ring-4 ring-brand-copper/30 shadow-soft-lg cursor-pointer";
   }
   if (presentation === "available") {
-    return "border border-brand-gold/60 bg-card text-espresso hover:border-brand-terracotta hover:text-brand-terracotta-dark cursor-pointer hover:-translate-y-0.5";
+    return "border border-brand-violet/60 bg-card text-brand-ink hover:border-brand-copper hover:text-brand-copper-dark cursor-pointer hover:-translate-y-0.5";
   }
   return "border border-input bg-muted text-muted-foreground opacity-55 cursor-not-allowed grayscale";
 }

@@ -61,17 +61,17 @@ export default function DashboardPage() {
   }, [fetchDashboard]);
 
   const kpis = [
-    { label: "Бронирований сегодня", value: data ? String(data.bookingsToday) : "—", icon: CalendarDays, tone: "text-brand-terracotta" },
+    { label: "Бронирований сегодня", value: data ? String(data.bookingsToday) : "—", icon: CalendarDays, tone: "text-brand-copper" },
     { label: "Отмен сегодня", value: data ? String(data.cancellationsToday) : "—", icon: XCircle, tone: "text-destructive" },
-    { label: "Загрузка зала", value: data ? `${data.occupancyRate}%` : "—", icon: Gauge, tone: "text-brand-gold" },
-    { label: "Средний чек", value: data ? `${data.averageCheck.toLocaleString("ru-RU")} сум` : "—", icon: Wallet, tone: "text-brand-espresso" },
+    { label: "Загрузка зала", value: data ? `${data.occupancyRate}%` : "—", icon: Gauge, tone: "text-brand-violet" },
+    { label: "Средний чек", value: data ? `${data.averageCheck.toLocaleString("ru-RU")} сум` : "—", icon: Wallet, tone: "text-brand-ink" },
   ];
 
   return (
     <AdminShell>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-[31px] font-semibold leading-[1.1] text-espresso">Дашборд</h1>
+          <h1 className="font-serif text-[31px] font-semibold leading-[1.1] text-brand-ink">Дашборд</h1>
           <p className="mt-1 text-sm text-muted-foreground">Сводка по бронированиям за выбранный период</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
@@ -86,7 +86,7 @@ export default function DashboardPage() {
           <button
             onClick={() => void fetchDashboard()}
             disabled={loading}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-terracotta px-4 text-sm font-semibold text-cream transition-colors hover:bg-brand-terracotta-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-copper px-4 text-sm font-semibold text-brand-shell transition-colors hover:bg-brand-copper-dark disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <RefreshCw className="h-4 w-4" /> {loading ? "Загрузка..." : "Обновить"}
           </button>
@@ -118,7 +118,7 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <k.icon className={`h-4 w-4 ${k.tone}`} /> {k.label}
                 </div>
-                <div className="mt-3 font-serif text-[31px] font-semibold leading-none text-espresso">
+                <div className="mt-3 font-serif text-[31px] font-semibold leading-none text-brand-ink">
                   {k.value}
                 </div>
               </div>
@@ -127,8 +127,8 @@ export default function DashboardPage() {
 
           <div className="mt-8 rounded-2xl border border-border/70 bg-card p-6 shadow-soft">
             <div className="flex items-center gap-2">
-              <Flame className="h-4 w-4 text-brand-terracotta" />
-              <h2 className="font-serif text-[20px] font-semibold leading-[1.2] text-espresso">
+              <Flame className="h-4 w-4 text-brand-copper" />
+              <h2 className="font-serif text-[20px] font-semibold leading-[1.2] text-brand-ink">
                 Тепловая карта столов
               </h2>
             </div>
@@ -141,7 +141,7 @@ export default function DashboardPage() {
                   </p>
                   <Link
                     href="/admin/floor-plan"
-                    className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-5 text-sm font-semibold text-espresso transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-5 text-sm font-semibold text-brand-ink transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <MapPin className="h-4 w-4" /> Открыть планировку
                   </Link>
@@ -163,10 +163,10 @@ export default function DashboardPage() {
                           })`,
                         }}
                       >
-                        <div className="truncate text-sm font-medium text-espresso">
+                        <div className="truncate text-sm font-medium text-brand-ink">
                           {item.label}
                         </div>
-                        <div className="text-xs text-espresso/70">
+                        <div className="text-xs text-brand-ink/70">
                           {item.bookingCount} броней
                         </div>
                       </div>
@@ -203,8 +203,8 @@ export default function DashboardPage() {
 
           <div className="mt-8 rounded-2xl border border-border/70 bg-card p-6 shadow-soft">
             <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-brand-terracotta" />
-              <h2 className="font-serif text-[20px] font-semibold leading-[1.2] text-espresso">
+              <TrendingUp className="h-4 w-4 text-brand-copper" />
+              <h2 className="font-serif text-[20px] font-semibold leading-[1.2] text-brand-ink">
                 Динамика броней
               </h2>
             </div>
@@ -230,7 +230,7 @@ export default function DashboardPage() {
                       </span>
                       <div
                         title={`${formatDay(point.date)} — ${point.count} броней`}
-                        className="w-full rounded-t-md bg-brand-terracotta/70 transition-colors hover:bg-brand-terracotta"
+                        className="w-full rounded-t-md bg-brand-copper/70 transition-colors hover:bg-brand-copper"
                         style={{ height: `${height}%` }}
                       />
                     </div>

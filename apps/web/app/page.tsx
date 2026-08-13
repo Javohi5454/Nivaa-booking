@@ -20,7 +20,7 @@ const heroItem: Variants = {
 };
 
 const chipCls =
-  "inline-flex h-10 items-center rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:border-brand-terracotta/60 hover:text-brand-terracotta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex h-10 items-center rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:border-brand-copper/60 hover:text-brand-copper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export default function Home() {
   const reduce = useReducedMotion();
@@ -44,9 +44,9 @@ export default function Home() {
       <Header />
       <main className="flex-1">
         {/* Hero */}
-        <section className="relative overflow-hidden bg-espresso text-cream">
-          <div className="pointer-events-none absolute -right-40 -top-40 h-[480px] w-[480px] rounded-full bg-brand-terracotta/25 blur-3xl" />
-          <div className="pointer-events-none absolute -left-32 bottom-0 h-[380px] w-[380px] rounded-full bg-brand-gold/15 blur-3xl" />
+        <section className="relative overflow-hidden bg-brand-ink text-brand-shell">
+          <div className="pointer-events-none absolute -right-40 -top-40 h-[480px] w-[480px] rounded-full bg-brand-copper/25 blur-3xl" />
+          <div className="pointer-events-none absolute -left-32 bottom-0 h-[380px] w-[380px] rounded-full bg-brand-violet/15 blur-3xl" />
           <motion.div
             initial={reduce ? false : "hidden"}
             animate="show"
@@ -57,7 +57,7 @@ export default function Home() {
           >
             <motion.p
               variants={heroItem}
-              className="mb-5 inline-flex items-center gap-2 rounded-full border border-cream/15 bg-cream/5 px-4 py-1.5 text-xs font-medium tracking-wide text-brand-gold"
+              className="mb-5 inline-flex items-center gap-2 rounded-full border border-brand-shell/15 bg-brand-shell/5 px-4 py-1.5 text-xs font-medium tracking-wide text-brand-violet"
             >
               <Sparkles className="h-3.5 w-3.5" /> Премиальные рестораны города
             </motion.p>
@@ -66,11 +66,11 @@ export default function Home() {
               className="max-w-3xl font-serif text-[39px] leading-[1.1] sm:text-[49px] sm:leading-[1.05]"
             >
               Ваш идеальный стол <br />
-              <span className="text-brand-gold">уже ждёт</span>
+              <span className="text-brand-violet">уже ждёт</span>
             </motion.h1>
             <motion.p
               variants={heroItem}
-              className="mt-6 max-w-xl text-base leading-relaxed text-cream/75 sm:text-lg"
+              className="mt-6 max-w-xl text-base leading-relaxed text-brand-shell/75 sm:text-lg"
             >
               Выберите ресторан, посмотрите схему зала в реальном времени и
               забронируйте любимый столик за минуту — прямо с телефона.
@@ -81,14 +81,14 @@ export default function Home() {
             >
               <Link
                 href="/restaurants"
-                className="group inline-flex items-center gap-2 rounded-full bg-brand-terracotta px-7 py-3.5 text-sm font-semibold text-cream shadow-soft-lg transition-colors hover:bg-brand-terracotta-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="group inline-flex items-center gap-2 rounded-full bg-brand-copper px-7 py-3.5 text-sm font-semibold text-brand-shell shadow-soft-lg transition-colors hover:bg-brand-copper-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Найти ресторан
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
               <Link
                 href="/bookings"
-                className="rounded-full border border-cream/25 px-7 py-3.5 text-sm font-medium text-cream transition-colors hover:bg-cream/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-full border border-brand-shell/25 px-7 py-3.5 text-sm font-medium text-brand-shell transition-colors hover:bg-brand-shell/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Мои брони
               </Link>
@@ -100,7 +100,7 @@ export default function Home() {
         <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 className="font-serif text-[31px] font-semibold leading-[1.1] text-espresso">
+              <h2 className="font-serif text-[31px] font-semibold leading-[1.1] text-brand-ink">
                 Кухни города
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -109,7 +109,7 @@ export default function Home() {
             </div>
             <Link
               href="/restaurants"
-              className="group inline-flex items-center gap-1.5 text-sm font-semibold text-brand-terracotta transition-colors hover:text-brand-terracotta-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group inline-flex items-center gap-1.5 text-sm font-semibold text-brand-copper transition-colors hover:text-brand-copper-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Все рестораны
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -130,7 +130,7 @@ export default function Home() {
               Скоро появятся новые кухни — загляните на{" "}
               <Link
                 href="/restaurants"
-                className="text-brand-terracotta underline underline-offset-4"
+                className="text-brand-copper underline underline-offset-4"
               >
                 все рестораны
               </Link>
@@ -153,7 +153,7 @@ export default function Home() {
 
         {/* Избранные заведения */}
         <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-          <h2 className="font-serif text-[31px] font-semibold leading-[1.1] text-espresso">
+          <h2 className="font-serif text-[31px] font-semibold leading-[1.1] text-brand-ink">
             Избранные заведения
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
