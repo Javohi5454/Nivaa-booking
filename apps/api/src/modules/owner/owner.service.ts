@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { BookingStatus } from "@prisma/client";
 import { AuthUser } from "../../shared/auth.guard";
+import { parseBookingStartsAt } from "../../shared/booking-time";
 import { PrismaService } from "../../shared/prisma.service";
 import { OwnerBookingsQueryDto, OwnerFloorPlanQueryDto, OwnerLoadQueryDto } from "./dto";
 
@@ -216,11 +217,8 @@ export class OwnerService {
   async load(user: AuthUser, query: OwnerLoadQueryDto) {
     const ctx = await this.resolveOwnerContext(user);
     const date = query.date?.trim() || new Date().toISOString().slice(0, 10);
-    const dayStart = new Date(`${date}T00:00:00+05:00`);
-    const dayEnd = new Date(`${date}T23:59:59.999+05:00`);
-    if (Number.isNaN(dayStart.getTime()) || Number.isNaN(dayEnd.getTime())) {
-      throw new ForbiddenException("Invalid date");
-    }
+    const dayStart = parseBookingStartsAt(`${date}T00:00:00`);
+    const dayEnd = parseBookingStartsAt(`${date}T23:59:59`);
 
     const [tableCount, bookingLinks] = await this.prisma.withTenant(ctx.tenantId, async (tx) => {
       const tables = await tx.restaurantTable.count({
@@ -246,7 +244,9 @@ export class OwnerService {
     const slots = [];
     for (let hour = 10; hour <= 23; hour += 1) {
       for (const minute of [0, 30]) {
-        const startsAt = new Date(`${date}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+05:00`);
+        const startsAt = parseBookingStartsAt(
+          `${date}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`
+        );
         const endsAt = new Date(startsAt.getTime() + 30 * 60 * 1000);
         const occupiedTableIds = new Set(
           bookingLinks
