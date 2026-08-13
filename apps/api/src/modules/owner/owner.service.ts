@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/commo
 import { BookingStatus } from "@prisma/client";
 import { AuthUser } from "../../shared/auth.guard";
 import { PrismaService } from "../../shared/prisma.service";
-import { OwnerBookingsQueryDto } from "./dto";
+import { OwnerBookingsQueryDto, OwnerFloorPlanQueryDto } from "./dto";
 
 type OwnerContext = {
   userId: string;
@@ -129,6 +129,86 @@ export class OwnerService {
       tables: updated.tables.map((link) => ({
         id: link.table.id,
         label: link.table.label
+      }))
+    };
+  }
+
+  async floorPlan(user: AuthUser, query: OwnerFloorPlanQueryDto) {
+    const ctx = await this.resolveOwnerContext(user);
+    const date = query.date?.trim() || new Date().toISOString().slice(0, 10);
+    const from = new Date(`${date}T00:00:00.000Z`);
+    const to = new Date(`${date}T23:59:59.999Z`);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
+      throw new ForbiddenException("Invalid date");
+    }
+
+    const [restaurant, tableBookings] = await this.prisma.withTenant(ctx.tenantId, async (tx) => {
+      const restaurantWithTables = await tx.restaurant.findFirst({
+        where: { id: ctx.restaurantId },
+        select: {
+          id: true,
+          name: true,
+          layoutVersion: true,
+          tables: { orderBy: { label: "asc" } }
+        }
+      });
+
+      const bookings = await tx.bookingTable.findMany({
+        where: {
+          table: { restaurantId: ctx.restaurantId },
+          startsAt: { lte: to },
+          endsAt: { gte: from },
+          booking: { status: { in: ["CONFIRMED", "SEATED"] } }
+        },
+        include: {
+          table: true,
+          booking: { include: { customer: true } }
+        },
+        orderBy: { startsAt: "asc" }
+      });
+
+      return [restaurantWithTables, bookings] as const;
+    });
+
+    if (!restaurant) {
+      throw new NotFoundException("Owner restaurant not found");
+    }
+
+    return {
+      restaurant: {
+        id: ctx.restaurantId,
+        name: ctx.restaurantName
+      },
+      date,
+      layoutVersion: restaurant.layoutVersion,
+      tables: restaurant.tables.map((table) => ({
+        id: table.id,
+        label: table.label,
+        shape: table.shape,
+        status: table.status,
+        x: Number(table.x),
+        y: Number(table.y),
+        width: Number(table.width),
+        height: Number(table.height),
+        rotation: Number(table.rotation),
+        capacityMin: table.capacityMin,
+        capacityMax: table.capacityMax,
+        zoneId: table.zoneId
+      })),
+      tableBookings: tableBookings.map((link) => ({
+        tableId: link.tableId,
+        booking: link.booking
+          ? {
+              id: link.booking.id,
+              bookingNumber: link.booking.bookingNumber,
+              guestName: [link.booking.customer.firstName, link.booking.customer.lastName].filter(Boolean).join(" "),
+              guestPhone: link.booking.customer.phone,
+              startsAt: link.booking.startsAt.toISOString(),
+              endsAt: link.booking.endsAt.toISOString(),
+              partySize: link.booking.partySize,
+              status: link.booking.status
+            }
+          : null
       }))
     };
   }

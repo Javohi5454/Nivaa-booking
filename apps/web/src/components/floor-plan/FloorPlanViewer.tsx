@@ -288,6 +288,8 @@ function presentationClasses(
   if (presentation === "available") {
     return "border border-brand-violet/60 bg-card text-brand-ink hover:border-brand-copper hover:text-brand-copper-dark cursor-pointer hover:-translate-y-0.5";
   }
+  if (presentation === "occupied") {
+    return "border-2 border-warning/70 bg-warning/15 text-brand-ink hover:border-warning hover:bg-warning/20 cursor-pointer hover:-translate-y-0.5";
+  }
   return "border border-input bg-muted text-muted-foreground opacity-55 cursor-not-allowed grayscale";
 }
-

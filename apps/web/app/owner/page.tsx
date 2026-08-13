@@ -7,7 +7,7 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   ClipboardList,
-  Map,
+  Map as MapIcon,
   MenuSquare,
   Search,
   Users,
@@ -16,7 +16,9 @@ import { ApiError, apiFetch } from "@/lib/api/client";
 import { isAuthenticated } from "@/lib/auth";
 import { Badge } from "@/src/components/ui/badge";
 import { Button } from "@/src/components/ui/button";
+import { FloorPlanViewer } from "@/src/components/floor-plan/FloorPlanViewer";
 import { OwnerSectionId, OwnerShell } from "@/src/components/owner/OwnerShell";
+import type { FloorTable, TablePresentation } from "@/lib/api/types";
 
 interface OwnerMe {
   restaurantId: string;
@@ -40,6 +42,26 @@ interface OwnerBookingsResponse {
   restaurant: { id: string; name: string };
   range: { from: string; to: string };
   bookings: OwnerBooking[];
+}
+
+interface OwnerFloorPlanResponse {
+  restaurant: { id: string; name: string };
+  date: string;
+  layoutVersion: number;
+  tables: FloorTable[];
+  tableBookings: {
+    tableId: string;
+    booking: {
+      id: string;
+      bookingNumber: string;
+      guestName: string;
+      guestPhone: string;
+      startsAt: string;
+      endsAt: string;
+      partySize: number;
+      status: string;
+    } | null;
+  }[];
 }
 
 const statusLabels: Record<string, { label: string; variant: "default" | "secondary" | "warning" | "destructive" }> = {
@@ -78,6 +100,7 @@ export default function OwnerPage() {
   const [date, setDate] = useState(today);
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -114,6 +137,15 @@ export default function OwnerPage() {
         params: bookingParams,
       }),
     enabled: Boolean(meQuery.data),
+  });
+
+  const floorPlanQuery = useQuery({
+    queryKey: ["owner", "floor-plan", date],
+    queryFn: () =>
+      apiFetch<OwnerFloorPlanResponse>("/owner/floor-plan", {
+        params: { date },
+      }),
+    enabled: Boolean(meQuery.data) && activeSection === "floor",
   });
 
   const statusMutation = useMutation({
@@ -153,10 +185,146 @@ export default function OwnerPage() {
           }
           pendingBookingId={statusMutation.variables?.bookingId}
         />
+      ) : activeSection === "floor" ? (
+        <FloorPlanSection
+          date={date}
+          selectedTableId={selectedTableId}
+          onDateChange={setDate}
+          onSelectTable={setSelectedTableId}
+          data={floorPlanQuery.data}
+          loading={floorPlanQuery.isLoading}
+          error={floorPlanQuery.error}
+        />
       ) : (
         <ReservedSection section={activeSection} />
       )}
     </OwnerShell>
+  );
+}
+
+function FloorPlanSection({
+  date,
+  selectedTableId,
+  onDateChange,
+  onSelectTable,
+  data,
+  loading,
+  error,
+}: {
+  date: string;
+  selectedTableId: string | null;
+  onDateChange: (value: string) => void;
+  onSelectTable: (tableId: string | null) => void;
+  data?: OwnerFloorPlanResponse;
+  loading: boolean;
+  error: Error | null;
+}) {
+  const bookingsByTable = useMemo(() => {
+    const map = new Map<string, NonNullable<OwnerFloorPlanResponse["tableBookings"][number]["booking"]>[]>();
+    for (const item of data?.tableBookings ?? []) {
+      if (!item.booking) continue;
+      const list = map.get(item.tableId) ?? [];
+      list.push(item.booking);
+      map.set(item.tableId, list);
+    }
+    return map;
+  }, [data]);
+
+  const selectedTable = data?.tables.find((table) => table.id === selectedTableId) ?? null;
+  const selectedBookings = selectedTableId ? bookingsByTable.get(selectedTableId) ?? [] : [];
+
+  const presentationOf = (table: FloorTable): TablePresentation => {
+    if (table.id && table.id === selectedTableId) return "selected";
+    if (table.status === "UNAVAILABLE") return "unavailable";
+    if (table.id && bookingsByTable.has(table.id)) return "occupied";
+    return "available";
+  };
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full bg-brand-mauve px-3 py-1 text-xs font-semibold uppercase text-brand-plum">
+            <MapIcon className="h-3.5 w-3.5" /> Схема зала
+          </div>
+          <h1 className="mt-3 font-serif text-[31px] font-semibold leading-[1.1] text-brand-ink">
+            Зал и текущие брони
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Занятые столы подсвечены, клик по столу открывает детали броней.
+          </p>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">Дата</label>
+          <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} className={inputClass} />
+        </div>
+      </div>
+
+      {error && (
+        <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert">
+          {error instanceof ApiError ? error.message : "Не удалось загрузить схему зала"}
+        </div>
+      )}
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="h-[560px] overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
+          {loading ? (
+            <div className="h-full animate-pulse bg-secondary/50" />
+          ) : (
+            <FloorPlanViewer
+              tables={data?.tables ?? []}
+              presentationOf={presentationOf}
+              selectedTableId={selectedTableId}
+              onSelectTable={(tableId) => onSelectTable(tableId)}
+            />
+          )}
+        </div>
+        <aside className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-serif text-[20px] font-semibold leading-[1.2] text-brand-ink">
+              {selectedTable?.label ?? "Выберите стол"}
+            </h2>
+            {selectedTable && (
+              <Badge variant={selectedBookings.length > 0 ? "warning" : "success"}>
+                {selectedBookings.length > 0 ? "Занят" : "Свободен"}
+              </Badge>
+            )}
+          </div>
+          {selectedTable ? (
+            selectedBookings.length > 0 ? (
+              <div className="mt-5 space-y-3">
+                {selectedBookings.map((booking) => (
+                  <div key={booking.id} className="rounded-xl border border-border/70 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold text-brand-ink">{booking.bookingNumber}</p>
+                        <p className="mt-0.5 text-sm text-muted-foreground">{booking.guestName}</p>
+                      </div>
+                      <Badge variant={statusLabels[booking.status]?.variant ?? "secondary"}>
+                        {statusLabels[booking.status]?.label ?? booking.status}
+                      </Badge>
+                    </div>
+                    <div className="mt-3 space-y-1 text-sm text-muted-foreground">
+                      <p>{formatDateTime(booking.startsAt)}</p>
+                      <p>{booking.partySize} гостей</p>
+                      <p>{booking.guestPhone}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-5 text-sm text-muted-foreground">
+                На выбранную дату активных броней за этим столом нет.
+              </p>
+            )
+          ) : (
+            <p className="mt-5 text-sm text-muted-foreground">
+              Нажмите на стол на схеме, чтобы увидеть текущую бронь и ближайшие посадки.
+            </p>
+          )}
+        </aside>
+      </div>
+    </div>
   );
 }
 
@@ -348,7 +516,7 @@ function ReservedSection({ section }: { section: OwnerSectionId }) {
     floor: {
       title: "Схема зала",
       description: "Следующий раздел: просмотр зала с занятыми столами и текущими бронями.",
-      icon: Map,
+      icon: MapIcon,
     },
     load: {
       title: "График загруженности",

@@ -14,4 +14,4 @@ export type GuestBooking = components["schemas"]["GuestBooking"];
 export type GuestBookingsResponse = components["schemas"]["GuestBookingsResponse"];
 
 /** How a single table should be presented on the guest floor-plan map. */
-export type TablePresentation = "available" | "unavailable" | "selected";
+export type TablePresentation = "available" | "occupied" | "unavailable" | "selected";

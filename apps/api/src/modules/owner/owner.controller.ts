@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Query, Request, UseGuards } from "@nestjs/common";
 import type { Request as ExpressRequest } from "express";
 import { AuthGuard, AuthUser } from "../../shared/auth.guard";
-import { OwnerBookingsQueryDto, UpdateOwnerBookingStatusDto } from "./dto";
+import { OwnerBookingsQueryDto, OwnerFloorPlanQueryDto, UpdateOwnerBookingStatusDto } from "./dto";
 import { OwnerService } from "./owner.service";
 
 @Controller("owner")
@@ -18,6 +18,12 @@ export class OwnerController {
   @UseGuards(AuthGuard)
   bookings(@Request() req: ExpressRequest & { user: AuthUser }, @Query() query: OwnerBookingsQueryDto) {
     return this.owner.listBookings(req.user, query);
+  }
+
+  @Get("floor-plan")
+  @UseGuards(AuthGuard)
+  floorPlan(@Request() req: ExpressRequest & { user: AuthUser }, @Query() query: OwnerFloorPlanQueryDto) {
+    return this.owner.floorPlan(req.user, query);
   }
 
   @Patch("bookings/:id/status")

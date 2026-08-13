@@ -18,6 +18,12 @@ export class OwnerBookingsQueryDto {
   search?: string;
 }
 
+export class OwnerFloorPlanQueryDto {
+  @IsOptional()
+  @IsString()
+  date?: string;
+}
+
 export class UpdateOwnerBookingStatusDto {
   @IsString()
   @IsIn(["SEATED", "NO_SHOW"])
