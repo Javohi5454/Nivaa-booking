@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { getBookingDurationMinutes, parseBookingStartsAt } from "../../shared/booking-time";
+import { normalizePhone } from "../../shared/phone";
 import { PrismaService } from "../../shared/prisma.service";
 import { RedisService } from "../../shared/redis.service";
 
@@ -172,7 +173,7 @@ export class BookingsService {
         // Resolve the guest customer by phone (create or reuse). Booking.customerId
         // is required, so anonymous guests need a Customer record to confirm later.
         let customerId: string | null = dto.customerId ?? null;
-        const phone = dto.phone?.trim();
+        const phone = dto.phone ? normalizePhone(dto.phone) : undefined;
         if (!customerId && phone) {
           const existingCustomer = await tx.customer.findFirst({
             where: { tenantId, phone }
@@ -299,7 +300,7 @@ export class BookingsService {
   }
 
   async listByPhone(phoneInput: string) {
-    const phone = phoneInput.trim();
+    const phone = normalizePhone(phoneInput);
     if (!phone) {
       throw new BadRequestException("phone is required");
     }
@@ -361,7 +362,7 @@ export class BookingsService {
   }
 
   async guestCancel(bookingId: string, dto: { phone: string; cancelToken: string; reason?: string }) {
-    const phone = dto.phone.trim();
+    const phone = normalizePhone(dto.phone);
     const cancelToken = dto.cancelToken.trim();
     if (!phone || !cancelToken) {
       throw new BadRequestException("phone and cancelToken are required");
